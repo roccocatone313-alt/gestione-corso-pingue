@@ -280,6 +280,7 @@
   .site-link{font-size:.8rem;font-weight:500;color:var(--muted);text-decoration:none;margin-left:auto;padding:4px 10px;border:1px solid rgba(127,127,127,.3);border-radius:999px}
   .site-link:hover{color:inherit}
   .auth-btn{font-size:.8rem;padding:4px 12px}
+  .last-update{font-size:.82rem;color:var(--muted);margin:-6px 0 12px}
   .readonly-banner{display:none;font-size:.85rem;padding:8px 12px;margin:0 0 12px;border-radius:10px;background:rgba(37,99,235,.1);color:var(--muted)}
   body.readonly .readonly-banner{display:block}
   body.readonly #addVoceBtn, body.readonly #addPayBtn, body.readonly #undoBtn,
@@ -309,6 +310,7 @@
     <a class="site-link" href="https://gestione-corso-pingue.vercel.app" target="_blank" rel="noopener">Gestione corso ↗</a>
     <button class="ghost auth-btn" id="authBtn">Accedi</button>
   </h1>
+  <div class="last-update" id="lastUpdate">Ultimo aggiornamento: —</div>
   <div class="readonly-banner" id="readonlyBanner">Modalità sola lettura. Per modificare i dati, il comitato deve fare l'accesso.</div>
 
   <div class="card" data-card-id="voci">
@@ -665,6 +667,7 @@
 
       fotografa();
       caricatoOk = true;
+      mostraUltimoAggiornamento();
       setSyncStatus('ok');
     } catch (e) {
       console.error('Load error:', e);
@@ -728,6 +731,17 @@
     });
     return { voci, pagamenti, persone, note };
   }
+  async function mostraUltimoAggiornamento() {
+    try {
+      const { data, error } = await supabase.from('ultimo_aggiornamento').select('ts').eq('id', 1).maybeSingle();
+      if (error || !data) return;
+      const d = new Date(data.ts);
+      const giorno = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const ora = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      $('lastUpdate').textContent = `Ultimo aggiornamento: ${giorno} alle ${ora}`;
+      $('lastUpdate').title = 'Ultima modifica a voci, pagamenti, persone o note';
+    } catch (e) { console.warn('ultimo aggiornamento', e); }
+  }
   let ultimoSalvato = null;   // fotografia dei dati come sono nel database
   let caricatoOk = false;
   function fotografa() { ultimoSalvato = righeAttuali(); }
@@ -772,6 +786,7 @@
       }
       ultimoSalvato = ora;
       setSyncStatus('ok');
+      mostraUltimoAggiornamento();
     } catch (e) {
       console.error('Save error:', e);
       setSyncStatus('error', '✗ errore salvataggio');
