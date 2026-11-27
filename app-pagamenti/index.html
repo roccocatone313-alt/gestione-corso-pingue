@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagamenti Corso</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💳</text></svg>">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Pagamenti%20Corso%22%2C%22short_name%22%3A%22Pagamenti%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f5f7fb%22%2C%22theme_color%22%3A%22%232563eb%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%253D%2527http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2527%2520viewBox%253D%25270%25200%2520100%2520100%2527%253E%253Ctext%2520y%253D%2527.9em%2527%2520font-size%253D%252790%2527%253E%25F0%259F%2592%25B3%253C%252Ftext%253E%253C%252Fsvg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f7fb;--card:#fff;--text:#1f2937;--muted:#6b7280;--border:#e5e7eb;
+    --primary:#2563eb;--primary-hover:#1d4ed8;--success:#16a34a;--danger:#dc2626;
+    --warning:#d97706;--info:#0891b2;--rate:#7c3aed;--radius:12px;--shadow:0 1px 3px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);margin:0;padding:20px;color:var(--text)}
+  .container{max-width:1300px;margin:0 auto}
+  h1{font-size:1.4rem;margin:0 0 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .sync-status{font-size:.78rem;font-weight:500;padding:4px 10px;border-radius:999px;background:rgba(127,127,127,.1);color:var(--muted)}
+  .sync-status.ok{background:rgba(22,163,74,.15);color:var(--success)}
+  .sync-status.loading{background:rgba(217,119,6,.15);color:var(--warning)}
+  .sync-status.error{background:rgba(220,38,38,.13);color:var(--danger)}
+  .undo-btn{margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--muted);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;display:flex;align-items:center;gap:6px;transition:all .15s}
+  .undo-btn:hover:not(:disabled){background:rgba(37,99,235,.08);color:var(--primary);border-color:var(--primary)}
+  .undo-btn:disabled{opacity:.4;cursor:not-allowed}
+  .undo-btn .count{background:var(--primary);color:#fff;border-radius:999px;padding:1px 7px;font-size:.7rem;font-weight:700}
+  .undo-btn:disabled .count{background:var(--muted)}
+
+  .card{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+  .card h2{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0 0 12px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .card h2 .title{display:flex;align-items:center;gap:8px}
+
+  /* Card collassabili */
+  .card .h2-toggle{cursor:pointer;user-select:none;transition:opacity .15s}
+  .card .h2-toggle:hover{opacity:.7}
+  .card.collapsed .h2-toggle .chev-toggle{transform:rotate(-90deg)}
+  .card.collapsed .card-body{display:none}
+  .chev-toggle{display:inline-block;font-size:.85rem;transition:transform .2s;margin-right:4px;color:var(--muted)}
+
+  input,button,select,textarea{font:inherit;color:inherit}
+  input[type="number"],input[type="search"],input[type="text"],input[type="date"],select,textarea{
+    padding:9px 12px;border:1px solid var(--border);border-radius:8px;
+    background:var(--card);color:var(--text);width:100%;
+  }
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--primary);outline-offset:-1px}
+  button{padding:10px 16px;border:none;border-radius:8px;background:var(--primary);color:#fff;cursor:pointer;font-weight:500}
+  button:hover{background:var(--primary-hover)}
+  button.secondary{background:var(--muted)}button.secondary:hover{filter:brightness(.9)}
+  button.success{background:var(--success)}button.success:hover{filter:brightness(.9)}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}button.ghost:hover{background:rgba(127,127,127,.08)}
+  button.small{padding:6px 12px;font-size:.85rem}
+  button:disabled{opacity:.5;cursor:not-allowed}
+
+  .list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .list-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(127,127,127,.05);border-radius:10px;border:1px solid transparent;transition:border-color .15s}
+  .list-item:hover{border-color:var(--border)}
+  .list-item.clickable{cursor:pointer}
+  .list-item.clickable:hover{background:rgba(37,99,235,.06);border-color:rgba(37,99,235,.3)}
+  .list-item.paid{background:rgba(22,163,74,.06)}
+  .list-item.overdue{background:rgba(220,38,38,.05);border-left:3px solid var(--danger)}
+  .list-item.is-rate{background:rgba(124,58,237,.05);border-left:3px solid var(--rate)}
+  .list-item .desc{flex:1;font-weight:600}
+  .list-item .meta{font-size:.78rem;color:var(--muted);margin-top:2px;font-weight:400}
+  .list-item .meta .late-badge{color:var(--danger);font-weight:600}
+  .list-item .meta .soon-badge{color:var(--warning);font-weight:600}
+  .list-item .meta .voce-tag{background:rgba(37,99,235,.12);color:var(--primary);padding:1px 7px;border-radius:999px;font-size:.72rem;font-weight:600;margin-left:4px}
+  .voce-cat-tag{background:rgba(139,92,246,.12);color:#7c3aed;padding:1px 7px;border-radius:999px;font-size:.72rem;font-weight:600;display:inline-block;vertical-align:middle}
+  .rate-tag{background:rgba(124,58,237,.15);color:var(--rate);padding:1px 7px;border-radius:999px;font-size:.72rem;font-weight:700;display:inline-block;vertical-align:middle;margin-left:4px}
+  .list-item .target{font-size:.8rem;color:var(--muted);background:rgba(127,127,127,.1);padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .list-item .target.all{background:rgba(37,99,235,.12);color:var(--primary)}
+  .list-item.paid .target.all{background:rgba(22,163,74,.15);color:var(--success)}
+  .list-item .amount{font-weight:700;font-variant-numeric:tabular-nums;min-width:90px;text-align:right}
+  .list-item.paid .amount{color:var(--success)}
+  .list-item .actions{display:flex;gap:4px}
+  .list-item .icon-btn{background:transparent;border:1px solid transparent;color:var(--muted);padding:5px 8px;border-radius:6px;cursor:pointer;font-size:.9rem}
+  .list-item .icon-btn:hover{background:rgba(127,127,127,.15);color:var(--text)}
+  .list-item .progress-mini{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.72rem;color:var(--muted);min-width:90px}
+  .list-item .progress-mini .bar{width:100%;height:4px;background:rgba(127,127,127,.15);border-radius:999px;overflow:hidden}
+  .list-item .progress-mini .bar > div{height:100%;background:var(--success);transition:width .3s}
+  .empty{padding:24px;text-align:center;color:var(--muted);font-size:.9rem;background:rgba(127,127,127,.04);border-radius:10px}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:rgba(127,127,127,.07);padding:12px 16px;border-radius:10px}
+  .stat .label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .stat .value{font-size:1.25rem;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stat.paid .value{color:var(--success)}
+  .stat.missing .value{color:var(--danger)}
+  .progress{height:8px;background:rgba(127,127,127,.15);border-radius:999px;overflow:hidden;margin-top:14px}
+  .progress>div{height:100%;background:linear-gradient(90deg,var(--primary),var(--success));transition:width .3s}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .toolbar .spacer{flex:1 1 auto}
+  .toolbar input,.toolbar select{width:auto;min-width:160px}
+  .toolbar #search{min-width:240px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{padding:6px 14px;border-radius:999px;background:rgba(127,127,127,.1);font-size:.85rem;cursor:pointer;user-select:none}
+  .chip:hover{background:rgba(127,127,127,.18)}
+  .chip.active{background:var(--primary);color:#fff}
+  .chip.late.active{background:var(--danger)}
+  .chip .count{opacity:.75;font-size:.78rem;margin-left:4px}
+
+  .filter-banner{display:none;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(135deg,rgba(139,92,246,.12),rgba(37,99,235,.08));border-radius:10px;margin-bottom:12px;border:1px solid rgba(139,92,246,.3);font-size:.9rem}
+  .filter-banner.show{display:flex}
+  .filter-banner .lbl{flex:1}
+  .filter-banner .lbl b{color:#7c3aed}
+  .filter-banner button{padding:5px 10px;font-size:.8rem}
+
+  .batch-bar{display:none;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(135deg,rgba(37,99,235,.1),rgba(139,92,246,.08));border-radius:10px;margin-bottom:12px;flex-wrap:wrap;border:1px solid rgba(37,99,235,.2)}
+  .batch-bar.show{display:flex}
+  .batch-bar .cnt{font-weight:700;color:var(--primary)}
+  .batch-bar .spacer{flex:1}
+
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+  th{background:rgba(127,127,127,.06);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);white-space:nowrap;user-select:none}
+  th[data-sort]{cursor:pointer}
+  th[data-sort]:hover{color:var(--text)}
+  th .arrow{opacity:.35;font-size:.7rem;margin-left:3px}
+  th.active .arrow{opacity:1}
+  tbody tr{transition:background .1s}
+  tbody tr:hover{background:rgba(127,127,127,.04)}
+  tbody tr.row-paid{background:rgba(22,163,74,.04)}
+  tbody tr.row-partial{background:rgba(217,119,6,.04)}
+  tbody tr.row-over{background:rgba(8,145,178,.04)}
+  tbody tr.row-late{background:rgba(220,38,38,.04)}
+  tbody tr.row-late:hover{background:rgba(220,38,38,.07)}
+  tbody tr.selected{background:rgba(37,99,235,.08)}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .paid-cell{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .paid-cell .n-pay{font-size:.7rem;color:var(--muted);font-weight:400;display:block;margin-top:1px}
+  .late-amount{font-size:.72rem;color:var(--danger);font-weight:600;display:block;margin-top:1px}
+
+  .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap}
+  .badge.paid{background:rgba(22,163,74,.15);color:var(--success)}
+  .badge.partial{background:rgba(217,119,6,.15);color:var(--warning)}
+  .badge.unpaid{background:rgba(220,38,38,.13);color:var(--danger)}
+  .badge.over{background:rgba(8,145,178,.15);color:var(--info)}
+  .badge.zero{background:rgba(107,114,128,.15);color:var(--muted)}
+  .badge.late{background:rgba(220,38,38,.2);color:#991b1b;margin-top:2px;display:inline-block}
+  .badge.rate{background:rgba(124,58,237,.15);color:var(--rate)}
+
+  .note-input{width:100%;padding:6px 10px;border:1px solid transparent;background:transparent;border-radius:6px;font-size:.85rem;color:var(--muted)}
+  .note-input:hover{border-color:var(--border);background:#fff}
+  .note-input:focus{border-color:var(--primary);background:#fff;outline:none;color:var(--text)}
+
+  .row-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.85rem;font-weight:600}
+  .row-btn:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+  .check-cell{width:36px;text-align:center}
+  .check-cell input{width:18px;height:18px;accent-color:var(--primary);cursor:pointer}
+
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:200;padding:20px}
+  .modal-backdrop.show{display:flex}
+  .modal{background:var(--card);border-radius:12px;padding:22px;max-width:760px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .modal h3{margin:0 0 16px;font-size:1.15rem}
+  .modal label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:12px}
+  .modal label input,.modal label select{margin-top:4px}
+  .modal .radio-row{display:flex;gap:16px;margin:10px 0 12px}
+  .modal .radio-row label{display:flex;align-items:center;gap:6px;color:var(--text);margin:0;cursor:pointer}
+  .modal .radio-row input{width:auto;margin:0}
+  .modal .names-select{border:1px solid var(--border);border-radius:8px;padding:10px;max-height:260px;overflow-y:auto;margin-bottom:12px}
+  .modal .names-select .ns-tools{display:flex;gap:6px;margin-bottom:8px}
+  .modal .names-select .ns-tools button{padding:4px 10px;font-size:.8rem}
+  .modal .name-item{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:.9rem}
+  .modal .name-item:hover{background:rgba(127,127,127,.08)}
+  .modal .name-item input{width:16px;height:16px;accent-color:var(--primary)}
+  .modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .modal textarea{width:100%;min-height:340px;padding:12px;border:1px solid var(--border);border-radius:8px;font-family:ui-monospace,Menlo,monospace;font-size:.9rem;resize:vertical}
+
+  .rate-editor{background:rgba(124,58,237,.05);border:1px solid rgba(124,58,237,.2);border-radius:10px;padding:12px;margin-bottom:12px}
+  .rate-editor .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .rate-editor .head .lbl{font-size:.85rem;color:var(--rate);font-weight:600;flex:1}
+  .rate-row{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed rgba(127,127,127,.15);flex-wrap:wrap}
+  .rate-row:last-child{border-bottom:none}
+  .rate-row .num{font-weight:700;color:var(--rate);min-width:50px;font-size:.85rem}
+  .rate-row input[type="number"]{flex:0 0 100px;padding:6px 8px;font-size:.85rem}
+  .rate-row input[type="date"]{flex:0 0 145px;padding:6px 8px;font-size:.85rem}
+  .rate-row input[type="text"]{flex:1 1 100px;padding:6px 8px;font-size:.85rem}
+  .rate-row .rm-rate{background:transparent;border:none;color:var(--danger);padding:3px 8px;cursor:pointer;font-weight:700;font-size:.9rem;border-radius:6px}
+  .rate-row .rm-rate:hover{background:rgba(220,38,38,.1)}
+  .rate-tot{display:flex;justify-content:space-between;padding:8px 4px;margin-top:6px;border-top:1px solid rgba(124,58,237,.2);font-weight:700;color:var(--rate);font-size:.9rem}
+
+  .detail-head{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:18px}
+  .detail-head .dbox{background:rgba(127,127,127,.08);padding:12px 14px;border-radius:10px}
+  .detail-head .dbox .lbl{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .detail-head .dbox .val{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .detail-head .dbox .val.paid{color:var(--success)}
+  .detail-head .dbox .val.missing{color:var(--danger)}
+  .detail-head .dbox .val.over{color:var(--info)}
+
+  .section-title{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 8px}
+  .mini-list{background:rgba(127,127,127,.04);border-radius:8px;padding:8px 12px;font-size:.88rem}
+  .mini-item{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(127,127,127,.15);align-items:center}
+  .mini-item:last-child{border-bottom:none}
+  .mini-item .lbl{color:var(--muted);font-size:.82rem;flex:1}
+  .mini-item .lbl b{color:var(--text)}
+  .mini-item .amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .mini-item .amt.paid{color:var(--success)}
+  .mini-item .date{color:var(--muted);font-size:.78rem;margin-right:6px}
+  .mini-item .late-tag{color:var(--danger);font-size:.75rem;font-weight:600;margin-left:4px}
+  .mini-item .nota-vp{display:block;font-size:.78rem;color:var(--info);font-style:italic;margin-top:2px;font-weight:400}
+
+  .voce-detail-header{background:linear-gradient(135deg, rgba(37,99,235,.08), rgba(139,92,246,.06));padding:16px;border-radius:12px;margin-bottom:16px}
+  .voce-detail-header.rate{background:linear-gradient(135deg, rgba(124,58,237,.1), rgba(139,92,246,.06))}
+  .voce-detail-header.overdue{background:linear-gradient(135deg, rgba(220,38,38,.1), rgba(217,119,6,.06))}
+  .voce-detail-header h3{margin:0 0 4px}
+  .voce-detail-header .sub{color:var(--muted);font-size:.9rem}
+  .voce-detail-header .tot{font-size:1.5rem;font-weight:700;margin-top:6px}
+  .voce-progress{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .voce-progress .bar{flex:1;height:8px;background:rgba(127,127,127,.15);border-radius:999px;overflow:hidden}
+  .voce-progress .bar > div{height:100%;background:linear-gradient(90deg,var(--primary),var(--success));transition:width .3s}
+  .voce-progress .pct{font-weight:700;font-size:.9rem;min-width:45px;text-align:right}
+
+  .rate-stats{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .rate-stat{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:rgba(127,127,127,.04);border-left:3px solid var(--rate);flex-wrap:wrap}
+  .rate-stat.paid{border-left-color:var(--success);background:rgba(22,163,74,.05)}
+  .rate-stat.partial{border-left-color:var(--warning);background:rgba(217,119,6,.05)}
+  .rate-stat.unpaid{border-left-color:var(--danger);background:rgba(220,38,38,.04)}
+  .rate-stat .rn{font-weight:700;min-width:70px;font-size:.85rem;color:var(--rate)}
+  .rate-stat .desc{flex:1;font-size:.85rem}
+  .rate-stat .st{font-size:.78rem;color:var(--muted)}
+  .rate-stat .pct-mini{font-size:.78rem;font-weight:700}
+  .rate-stat .amt-s{font-weight:700;font-variant-numeric:tabular-nums;font-size:.85rem}
+
+  .person-rows{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+  .person-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;border-left:3px solid transparent;font-size:.9rem}
+  .person-row.paid{background:rgba(22,163,74,.06);border-left-color:var(--success)}
+  .person-row.partial{background:rgba(217,119,6,.06);border-left-color:var(--warning)}
+  .person-row.unpaid{background:rgba(220,38,38,.05);border-left-color:var(--danger)}
+  .person-row .nm{flex:1;font-weight:500}
+  .person-row .late-icon{color:var(--danger);font-weight:700;margin-left:4px}
+  .person-row .stat-amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .person-row.paid .stat-amt{color:var(--success)}
+  .person-row.partial .stat-amt{color:var(--warning)}
+  .person-row.unpaid .stat-amt{color:var(--danger)}
+  .person-row .pct-mini{font-size:.75rem;color:var(--muted);min-width:40px;text-align:right}
+  .person-row .go-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:6px;cursor:pointer;font-size:.78rem}
+  .person-row .go-btn:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .person-row .nota-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:6px;cursor:pointer;font-size:.78rem}
+  .person-row .nota-btn:hover{background:var(--info);color:#fff;border-color:var(--info)}
+  .person-row .nota-btn.has-nota{background:rgba(8,145,178,.15);color:var(--info);border-color:var(--info)}
+  .person-row .nota-row{display:block;font-size:.78rem;color:var(--info);font-style:italic;margin-top:2px;width:100%}
+
+  .voce-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+  .voce-chip{padding:4px 12px;border-radius:999px;background:rgba(127,127,127,.1);font-size:.8rem;cursor:pointer;user-select:none}
+  .voce-chip:hover{background:rgba(127,127,127,.18)}
+  .voce-chip.active{background:var(--primary);color:#fff}
+  .voce-chip.late.active{background:var(--danger)}
+  .voce-chip .c{opacity:.75;margin-left:4px;font-size:.75rem}
+
+  .voce-actions-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 6px;padding:10px;background:rgba(127,127,127,.05);border-radius:8px}
+  .voce-actions-row .lbl{font-size:.82rem;color:var(--muted);align-self:center;margin-right:4px}
+
+  .toast{position:fixed;bottom:20px;right:20px;background:var(--text);color:var(--card);padding:12px 18px;border-radius:8px;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;z-index:300;font-size:.9rem;max-width:340px}
+  .toast.show{opacity:1;transform:translateY(0)}
+  .toast.error{background:var(--danger)}
+  .toast.info{background:var(--info)}
+
+  .overlay-loading{position:fixed;inset:0;background:rgba(255,255,255,.85);display:none;align-items:center;justify-content:center;z-index:400;font-size:1.1rem;color:var(--muted);flex-direction:column;gap:12px}
+  .overlay-loading.show{display:flex}
+  .spinner{width:40px;height:40px;border:4px solid rgba(127,127,127,.2);border-top-color:var(--primary);border-radius:50%;animation:spin 0.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* Grafico */
+  .grafico-bars{display:flex;gap:6px;align-items:flex-end;padding:14px;background:rgba(127,127,127,.04);border-radius:10px;margin-bottom:16px;overflow-x:auto}
+
+  @media (max-width:700px){
+    body{padding:10px}
+    th,td{padding:6px 8px;font-size:.85rem}
+    .hide-mobile{display:none}
+    .list-item{padding:8px;flex-wrap:wrap}
+    .detail-head{grid-template-columns:1fr}
+    .rate-row input[type="number"]{flex:1 1 80px}
+    .rate-row input[type="date"]{flex:1 1 130px}
+  }
+
+  /* --- Accesso comitato --- */
+  .site-link{font-size:.8rem;font-weight:500;color:var(--muted);text-decoration:none;margin-left:auto;padding:4px 10px;border:1px solid rgba(127,127,127,.3);border-radius:999px}
+  .site-link:hover{color:inherit}
+  .auth-btn{font-size:.8rem;padding:4px 12px}
+  .readonly-banner{display:none;font-size:.85rem;padding:8px 12px;margin:0 0 12px;border-radius:10px;background:rgba(37,99,235,.1);color:var(--muted)}
+  body.readonly .readonly-banner{display:block}
+  body.readonly #addVoceBtn, body.readonly #addPayBtn, body.readonly #undoBtn,
+  body.readonly #batchPay, body.readonly #batchNote, body.readonly #clearStorico,
+  body.readonly [data-edit], body.readonly [data-dup], body.readonly [data-del],
+  body.readonly [data-settle], body.readonly [data-rm-rate], body.readonly [data-nota-vp]{display:none !important}
+  body.readonly .note-input{pointer-events:none;border-color:transparent;background:transparent}
+  .auth-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:1000;padding:16px}
+  .auth-backdrop.show{display:flex}
+  .auth-box{background:var(--card, #fff);color:inherit;border-radius:14px;padding:20px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .auth-box h3{margin:0 0 12px}
+  .auth-box label{display:block;font-size:.85rem;margin:10px 0 4px}
+  .auth-box input{width:100%;box-sizing:border-box}
+  .auth-box .auth-err{color:var(--danger, #dc2626);font-size:.85rem;min-height:1.2em;margin-top:8px}
+  .auth-box .auth-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>
+    💳 Pagamenti Corso
+    <span class="sync-status" id="syncStatus">connessione...</span>
+    <button class="undo-btn" id="undoBtn" disabled title="Annulla ultima azione">
+      ↩️ Annulla <span class="count" id="undoCount">0</span>
+    </button>
+    <a class="site-link" href="https://gestione-corso-pingue.vercel.app" target="_blank" rel="noopener">Gestione corso ↗</a>
+    <button class="ghost auth-btn" id="authBtn">Accedi</button>
+  </h1>
+  <div class="readonly-banner" id="readonlyBanner">Modalità sola lettura. Per modificare i dati, il comitato deve fare l'accesso.</div>
+
+  <div class="card" data-card-id="voci">
+    <h2>
+      <span class="title h2-toggle" data-toggle-card="voci">
+        <span class="chev-toggle">▾</span>
+        📋 Voci da pagare (dovuto)
+      </span>
+      <button class="small" id="addVoceBtn">+ Nuova voce</button>
+    </h2>
+    <div class="card-body">
+      <div class="list" id="vociList"></div>
+    </div>
+  </div>
+
+  <div class="card" data-card-id="pagamenti">
+    <h2>
+      <span class="title h2-toggle" data-toggle-card="pagamenti">
+        <span class="chev-toggle">▾</span>
+        💵 Pagamenti ricevuti (pagato)
+      </span>
+      <button class="small success" id="addPayBtn">+ Nuovo pagamento</button>
+    </h2>
+    <div class="card-body">
+      <div class="list" id="paymentsList"></div>
+    </div>
+  </div>
+
+  <div class="card" data-card-id="riepilogo">
+    <h2>
+      <span class="title h2-toggle" data-toggle-card="riepilogo">
+        <span class="chev-toggle">▾</span>
+        📊 Riepilogo
+      </span>
+    </h2>
+    <div class="card-body">
+      <div class="stats" id="stats"></div>
+      <div class="progress"><div id="progressBar"></div></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="🔍 Cerca nome, note, voci...">
+    <select id="sortSelect">
+      <option value="name-asc">Nome (A→Z)</option>
+      <option value="name-desc">Nome (Z→A)</option>
+      <option value="saldo-desc">Chi deve di più prima</option>
+      <option value="saldo-asc">Chi deve di meno prima</option>
+      <option value="late-desc">Chi è più in ritardo prima</option>
+      <option value="dovuto-desc">Dovuto (alto→basso)</option>
+      <option value="pagato-desc">Pagato (alto→basso)</option>
+    </select>
+    <div class="spacer"></div>
+    <button class="ghost" id="graficoBtn">📈 Grafico</button>
+    <button class="ghost" id="morosiBtn">📋 Lista morosi</button>
+    <button class="ghost" id="storicoBtn">📜 Storico</button>
+    <button class="ghost" id="exportCsvBtn">⬇️ CSV</button>
+    <button class="ghost" id="exportExcelBtn">📊 Excel</button>
+  </div>
+
+  <div class="filter-banner" id="filterBanner">
+    <span class="lbl" id="filterBannerText"></span>
+    <button class="ghost small" id="filterBannerClear">✕ Rimuovi filtro</button>
+  </div>
+
+  <div class="chips" id="chips">
+    <div class="chip active" data-filter="all">Tutti <span class="count" id="c-all"></span></div>
+    <div class="chip" data-filter="morosi">Morosi <span class="count" id="c-morosi"></span></div>
+    <div class="chip late" data-filter="late">⏰ In ritardo <span class="count" id="c-late"></span></div>
+    <div class="chip" data-filter="paid">Pagato <span class="count" id="c-paid"></span></div>
+    <div class="chip" data-filter="partial">Parziale <span class="count" id="c-partial"></span></div>
+    <div class="chip" data-filter="unpaid">Non pagato <span class="count" id="c-unpaid"></span></div>
+    <div class="chip" data-filter="over">Eccedenza <span class="count" id="c-over"></span></div>
+  </div>
+
+  <div class="batch-bar" id="batchBar">
+    <span><span class="cnt" id="batchCount">0</span> selezionati</span>
+    <button class="small success" id="batchPay">💰 Registra pagamento</button>
+    <button class="small secondary" id="batchNote">📝 Aggiungi nota</button>
+    <button class="small ghost" id="batchCopyNames">📋 Copia nomi</button>
+    <div class="spacer"></div>
+    <button class="small ghost" id="batchClear">✕ Deseleziona</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="check-cell"><input type="checkbox" id="checkAll" title="Seleziona tutti"></th>
+        <th data-sort="name" class="active" style="width:22%;">Nome <span class="arrow">▲</span></th>
+        <th class="num" style="width:100px;">Dovuto</th>
+        <th class="num" style="width:160px;">Pagato</th>
+        <th class="num">Saldo</th>
+        <th style="width:130px;">Stato</th>
+        <th class="hide-mobile" style="width:16%;">Nota</th>
+        <th style="width:70px;"></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+</div>
+
+<div class="overlay-loading" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div id="loadingText">Caricamento dati...</div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalContent"></div>
+</div>
+<div class="auth-backdrop" id="authBackdrop">
+  <form class="auth-box" id="authForm">
+    <h3>Accesso comitato</h3>
+    <label for="authEmail">Email</label>
+    <input type="email" id="authEmail" required autocomplete="username">
+    <label for="authPassword">Password</label>
+    <input type="password" id="authPassword" required autocomplete="current-password">
+    <div class="auth-err" id="authErr"></div>
+    <div class="auth-actions">
+      <button type="button" class="ghost" id="authCancel">Annulla</button>
+      <button type="submit" id="authSubmit">Accedi</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const SUPABASE_URL = 'https://rdskgmvjaijgzkxstrqb.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJkc2tnbXZqYWlqZ3preHN0cnFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAzMjI5MTcsImV4cCI6MjEwNTg5ODkxN30.oOtkZ-wsNS6pRSXXfz-5g3HJdPPCl3THwxSV6CniIbU';
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const NAMES = [
+    "Abbadessa Giada","Abosmet Mohammed","Angrisani Dante","Appollonis Tommaso",
+    "Arban Alessandro","Armonioso Anna","Attanasio Sara Filippa","Befo Corrado",
+    "Bettini Lisa","Botrugno Nicolo'","Brazzolotto Filippo",
+    "Bucchieri Daniele","Bucciero Vincenzo","Calandro Tullio","Calepino Vincenzo",
+    "Campanella Manuel","Campobasso Sara","Cangini Tiziano","Cardella Andrea",
+    "Carrieri Riccardo","Cartia Matteo","Casonato Leonardo","Castelli Alessandro",
+    "Catone Rocco","Cellai Chiara","Centomini Giacomo","Cicalese Andrea",
+    "Cipolloni Dario","Cipriani Aurora","Civitella Lorenzo","Colucci Francesco",
+    "Costantino Gregorio","Costanza Giacomo","Costanzo Andrea",
+    "Covetti Valerio","Cupo Giuseppe","D'Antuono Nicola","Daidone Sofia",
+    "Daniso Mattia","De Luca Aurora Maria","De Martino Vincenzo","De Matteis Diego",
+    "De Minico Antonio","De Riso Carmine","De Stavola Andrea","Di Lauro Marco",
+    "Di Maso Luca","Di Pucchio Mattia","Di Tommaso Federico","Diamanti Riccardo",
+    "Donno Riccardo","Esposito Paola","Falanga Francesco","Fantozzi Benedetta",
+    "Farci Davide","Federico Andrea","Festa Gaetano","Gambuto Alessio Pio",
+    "Ganu Victor","Garante Kevin","Garigliet Iaia Marco","Ghebbano Matteo",
+    "Gianoli Luca","Girone Mariavittoria","Griffo Maria Rita","Gurrieri Filippo",
+    "Hamed Karim","Iachetta Anna","Iaquaniello Emanuele","Iasi Carolina",
+    "La Cerra Vincenzo","Lamarca Giuseppe","Lattanzio Alessia Pia","Lazzaretto Thomas",
+    "Lemma Rosalia","Lilliu Cristiana","Lionetti Valentina","Loforese Alessia",
+    "Loverde Vincenzo","Macculi Manuel","Maietta Giovanni","Maione Giovanni",
+    "Marenna Gianluca","Marotta Benedetta","Martucci Francesco Pio","Mascarello Matteo",
+    "Massaro Anastasia","Merola Chiara","Mingione Sara",
+    "Minotti Lorenzo","Monteleone Laura","Mozzillo Fabio","Ndyae Ibrahima",
+    "Nicolella Stefano","Novelli Luca","Papilio Valeria","Pascarella Francesco",
+    "Patriciello Tommaso","Pensa Alberto","Perrone Riccardo","Petrache Miriam",
+    "Petrera Marco","Picone Raffaele","Pignataro Francesca","Pojer Pietro",
+    "Pompei Lorenzo","Proietti Davide","Restifo Lorenzo","Riccardi Vito",
+    "Rizzo Massimo","Roggero Federico Luigi","Romano Vincenzo","Romano Edoardo",
+    "Sabatino Serena","Sarperi Matteo","Scardellato Sofia","Schiavone Francesco",
+    "Sguazzin Sandro","Spalluto Silvia","Spedicato Mattia Luigi","Stomeo Ludovica",
+    "Tarsi Federico","Tedesco Antonio","Tessitore Raffaele","Tolu Carlotta",
+    "Tramparulo Simone","Usai Luca","Valentia Emma","Valeriano Stefano",
+    "Vallefuoco Francesco","Vanoli Lorenzo","Vastola Bernardo","Ventrone Pasquale",
+    "Vergara Pasquale","Vernarecci Giulio","Virgili Andrea","Zougaou Ahmed",
+    "Zucco Marco Oscar"
+  ];
+
+  const $ = id => document.getElementById(id);
+  const fmt = n => (Number(n)||0).toFixed(2) + ' €';
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const todayISO = () => new Date().toISOString().slice(0,10);
+  const fmtDate = iso => {
+    if (!iso) return '';
+    const [y,m,d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  };
+  function daysBetween(isoA, isoB) {
+    const a = new Date(isoA + 'T00:00:00');
+    const b = new Date(isoB + 'T00:00:00');
+    return Math.round((a - b) / (1000*60*60*24));
+  }
+  const vpKey = (voceId, nome) => voceId + '|' + nome;
+
+  let state = {
+    names: NAMES.slice(),
+    voci: [],
+    pagamenti: [],
+    people: {},
+    noteVP: {},
+    storico: []
+  };
+  let ui = {
+    filter: 'all',
+    search: '',
+    sort: 'name-asc',
+    voceFilterId: null,
+    voceFilterMode: null,
+    voceFilterRateId: null
+  };
+
+  let formKind = null;
+  let editingId = null;
+  let formTarget = 'all';
+  let formSelected = new Set();
+  let formSearch = '';
+
+  let currentVoceId = null;
+  let voceFilter = 'all';
+
+  let selected = new Set();
+
+  let saveQueue = Promise.resolve();
+
+  const MAX_HISTORY = 20;
+  let historyStack = [];
+
+  function pushHistory(label) {
+    const snap = JSON.stringify({
+      voci: state.voci,
+      pagamenti: state.pagamenti,
+      people: state.people,
+      noteVP: state.noteVP,
+      label: label || 'azione'
+    });
+    historyStack.push(snap);
+    if (historyStack.length > MAX_HISTORY) historyStack.shift();
+    updateUndoBtn();
+  }
+  function updateUndoBtn() {
+    const btn = $('undoBtn');
+    const count = historyStack.length;
+    $('undoCount').textContent = count;
+    btn.disabled = count === 0;
+    if (count > 0) {
+      try {
+        const last = JSON.parse(historyStack[historyStack.length-1]);
+        btn.title = 'Annulla: ' + (last.label || 'ultima azione');
+      } catch(e) { btn.title = 'Annulla ultima azione'; }
+    } else btn.title = 'Nessuna azione da annullare';
+  }
+  async function undo() {
+    if (!historyStack.length) { toast('Niente da annullare', 1500, true); return; }
+    const snap = historyStack.pop();
+    let data;
+    try { data = JSON.parse(snap); } catch(e) { toast('Errore undo', 2000, true); return; }
+    state.voci = data.voci || [];
+    state.pagamenti = data.pagamenti || [];
+    state.people = data.people || {};
+    state.noteVP = data.noteVP || {};
+    state.names.forEach(n => { if (!state.people[n]) state.people[n] = { note: '' }; });
+    updateUndoBtn();
+    await save();
+    renderAll();
+    toast('↩️ Annullato: ' + (data.label || 'azione'), 2200, false);
+  }
+
+  async function logEvent(tipo, label, dettagli) {
+    const entry = { tipo, label, dettagli: dettagli || '' };
+    try {
+      const { data, error } = await supabase.from('storico').insert(entry).select().single();
+      if (error) throw error;
+      if (data) state.storico.unshift(data);
+      if (state.storico.length > 100) state.storico.length = 100;
+    } catch(e) { console.warn('log error', e); }
+  }
+
+  function toast(msg, ms=2200, isError=false) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.toggle('error', !!isError);
+    el.classList.toggle('info', !isError && ms > 3000);
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  function setSyncStatus(status, text) {
+    const el = $('syncStatus');
+    el.className = 'sync-status ' + (status || '');
+    el.textContent = text || (status === 'ok' ? '✓ salvato online' :
+                               status === 'loading' ? '⏳ salvataggio...' :
+                               status === 'error' ? '✗ errore sync' : 'connessione...');
+  }
+  function showLoading(text) {
+    $('loadingText').textContent = text || 'Caricamento...';
+    $('loadingOverlay').classList.add('show');
+  }
+  function hideLoading() { $('loadingOverlay').classList.remove('show'); }
+  function initPerson(name) { if (!state.people[name]) state.people[name] = { note: '' }; }
+
+  // ================================================================
+  // SUPABASE
+  // ================================================================
+  async function load() {
+    setSyncStatus('loading', '⏳ caricamento...');
+    showLoading('Caricamento dati dal cloud...');
+    try {
+      const { data: voci, error: e1 } = await supabase.from('voci').select('*');
+      if (e1) throw e1;
+      state.voci = (voci || []).map(v => {
+        let rate = [];
+        if (v.rate) {
+          try { rate = typeof v.rate === 'string' ? JSON.parse(v.rate) : v.rate; } catch(e) { rate = []; }
+        }
+        if (!Array.isArray(rate)) rate = [];
+        return {
+          id: v.id, desc: v.desc,
+          amount: Number(v.amount) || 0,
+          appliesTo: normalizeAppliesTo(v.appliesTo),
+          scadenza: v.scadenza || '',
+          categoria: v.categoria || '',
+          isRate: !!v.is_rate,
+          rate
+        };
+      });
+
+      const { data: pagamenti, error: e2 } = await supabase.from('pagamenti').select('*');
+      if (e2) throw e2;
+      state.pagamenti = (pagamenti || []).map(p => ({
+        id: p.id, desc: p.desc,
+        amount: Number(p.amount) || 0,
+        date: p.date || '',
+        appliesTo: normalizeAppliesTo(p.appliesTo),
+        voceId: p.voce_id || ''
+      }));
+
+      const { data: persone, error: e3 } = await supabase.from('persone').select('*');
+      if (e3) throw e3;
+      const noteMap = {};
+      (persone || []).forEach(p => { noteMap[p.nome] = p.note || ''; });
+      state.names = NAMES.slice();
+      state.names.forEach(n => { state.people[n] = { note: noteMap[n] || '' }; });
+
+      state.noteVP = {};
+      try {
+        const { data: noteVP, error: e4 } = await supabase.from('note_voce_persona').select('*');
+        if (!e4 && noteVP) {
+          noteVP.forEach(r => { state.noteVP[vpKey(r.voce_id, r.nome)] = r.nota || ''; });
+        }
+      } catch(e) {}
+
+      state.storico = [];
+      try {
+        const { data: storico, error: e5 } = await supabase.from('storico').select('*').order('ts', { ascending: false }).limit(100);
+        if (!e5 && storico) state.storico = storico;
+      } catch(e) {}
+
+      fotografa();
+      caricatoOk = true;
+      setSyncStatus('ok');
+    } catch (e) {
+      console.error('Load error:', e);
+      setSyncStatus('error', '✗ errore caricamento');
+      toast('Impossibile caricare dal cloud: ' + (e.message || e), 4500, true);
+      state.names = NAMES.slice();
+      state.names.forEach(initPerson);
+    } finally {
+      hideLoading();
+    }
+  }
+
+  function normalizeAppliesTo(v) {
+    if (v === 'all' || v === null || v === undefined) return 'all';
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'string') {
+      try {
+        const parsed = JSON.parse(v);
+        if (parsed === 'all' || Array.isArray(parsed)) return parsed;
+      } catch(e) {}
+      return 'all';
+    }
+    return 'all';
+  }
+
+  function save() {
+    if (!puoModificare) {
+      toast('Solo il comitato può modificare: accedi in alto a destra.', 3500, true);
+      // annulla la modifica fatta in pagina ricaricando i dati veri
+      saveQueue = saveQueue.then(() => load()).then(() => renderAll()).catch(() => {});
+      return saveQueue;
+    }
+    saveQueue = saveQueue.then(() => doSave()).catch(err => { console.error('Save error:', err); });
+    return saveQueue;
+  }
+
+  // Salva solo ciò che è cambiato rispetto all'ultimo stato letto o salvato.
+  // Così due persone che lavorano insieme non si cancellano i dati a vicenda.
+  function righeAttuali() {
+    const voci = {}, pagamenti = {}, persone = {}, note = {};
+    state.voci.forEach(v => {
+      const r = { id: v.id, desc: v.desc, amount: Number(v.amount) || 0, appliesTo: v.appliesTo,
+        scadenza: v.scadenza || null, categoria: v.categoria || '', is_rate: !!v.isRate,
+        rate: Array.isArray(v.rate) ? v.rate : [] };
+      voci[v.id] = { r, j: JSON.stringify(r) };
+    });
+    state.pagamenti.forEach(p => {
+      const r = { id: p.id, desc: p.desc, amount: Number(p.amount) || 0, date: p.date || '',
+        appliesTo: p.appliesTo, voce_id: p.voceId || null };
+      pagamenti[p.id] = { r, j: JSON.stringify(r) };
+    });
+    state.names.forEach(n => {
+      const r = { nome: n, note: (state.people[n] && state.people[n].note) || '' };
+      persone[n] = { r, j: JSON.stringify(r) };
+    });
+    Object.entries(state.noteVP).forEach(([k, v]) => {
+      if (!v || !v.trim()) return;
+      const [voce_id, nome] = k.split('|');
+      const r = { voce_id, nome, nota: v };
+      note[k] = { r, j: JSON.stringify(r) };
+    });
+    return { voci, pagamenti, persone, note };
+  }
+  let ultimoSalvato = null;   // fotografia dei dati come sono nel database
+  let caricatoOk = false;
+  function fotografa() { ultimoSalvato = righeAttuali(); }
+
+  function differenze(prima, dopo) {
+    const cambiate = [], tolte = [];
+    Object.keys(dopo).forEach(k => { if (!prima[k] || prima[k].j !== dopo[k].j) cambiate.push(dopo[k].r); });
+    Object.keys(prima).forEach(k => { if (!dopo[k]) tolte.push(k); });
+    return { cambiate, tolte };
+  }
+
+  async function doSave() {
+    if (!caricatoOk || !ultimoSalvato) throw new Error('dati non ancora caricati: ricarica la pagina');
+    setSyncStatus('loading', '⏳ salvataggio...');
+    try {
+      const ora = righeAttuali();
+      const tabelle = [
+        ['voci', 'id', 'voci'],
+        ['pagamenti', 'id', 'pagamenti'],
+        ['persone', 'nome', 'persone'],
+      ];
+      for (const [tab, chiave, k] of tabelle) {
+        const { cambiate, tolte } = differenze(ultimoSalvato[k], ora[k]);
+        if (cambiate.length) {
+          const { error } = await supabase.from(tab).upsert(cambiate, { onConflict: chiave });
+          if (error) throw error;
+        }
+        if (tolte.length) {
+          const { error } = await supabase.from(tab).delete().in(chiave, tolte);
+          if (error) throw error;
+        }
+      }
+      const dn = differenze(ultimoSalvato.note, ora.note);
+      if (dn.cambiate.length) {
+        const { error } = await supabase.from('note_voce_persona').upsert(dn.cambiate, { onConflict: 'voce_id,nome' });
+        if (error) throw error;
+      }
+      for (const k of dn.tolte) {
+        const [voce_id, nome] = k.split('|');
+        const { error } = await supabase.from('note_voce_persona').delete().eq('voce_id', voce_id).eq('nome', nome);
+        if (error) throw error;
+      }
+      ultimoSalvato = ora;
+      setSyncStatus('ok');
+    } catch (e) {
+      console.error('Save error:', e);
+      setSyncStatus('error', '✗ errore salvataggio');
+      toast('Errore nel salvataggio: ' + (e.message || e), 4000, true);
+      throw e;
+    }
+  }
+
+  // ================================================================
+  // CALCOLI
+  // ================================================================
+  function appliesToMe(item, name) {
+    if (item.appliesTo === 'all') return true;
+    return Array.isArray(item.appliesTo) && item.appliesTo.includes(name);
+  }
+
+  function unitaOfVoce(v) {
+    if (v.isRate && Array.isArray(v.rate) && v.rate.length) {
+      return v.rate.map(r => ({
+        id: v.id + '::' + r.id,
+        voceId: v.id,
+        rateId: r.id,
+        desc: v.desc + ' · ' + (r.desc || 'Rata ' + r.numero),
+        shortDesc: r.desc || 'Rata ' + r.numero,
+        amount: Number(r.amount) || 0,
+        scadenza: r.scadenza || '',
+        isRate: true
+      }));
+    }
+    return [{
+      id: v.id,
+      voceId: v.id,
+      rateId: null,
+      desc: v.desc,
+      shortDesc: v.desc,
+      amount: Number(v.amount) || 0,
+      scadenza: v.scadenza || '',
+      isRate: false
+    }];
+  }
+
+  function unitaPagabiliOfPerson(name) {
+    const units = [];
+    state.voci.forEach(v => {
+      if (!appliesToMe(v, name)) return;
+      units.push(...unitaOfVoce(v));
+    });
+    return units;
+  }
+
+  function dovutoOf(name) {
+    return unitaPagabiliOfPerson(name).reduce((s, u) => s + u.amount, 0);
+  }
+  function paidOf(name) {
+    let sum = 0;
+    state.pagamenti.forEach(p => { if (appliesToMe(p, name)) sum += Number(p.amount) || 0; });
+    return sum;
+  }
+  function countPaymentsOf(name) {
+    return state.pagamenti.filter(p => appliesToMe(p, name)).length;
+  }
+  function saldoOf(name) { return dovutoOf(name) - paidOf(name); }
+
+  function fifoForPerson(name) {
+    const units = unitaPagabiliOfPerson(name);
+    const personPag = state.pagamenti.filter(p => appliesToMe(p, name));
+
+    const perUnita = {};
+    let generici = 0;
+    personPag.forEach(p => {
+      const amt = Number(p.amount) || 0;
+      if (!p.voceId) { generici += amt; return; }
+      const directUnit = units.find(u => u.id === p.voceId);
+      if (directUnit) {
+        perUnita[directUnit.id] = (perUnita[directUnit.id] || 0) + amt;
+        return;
+      }
+      const unitsOfVoce = units.filter(u => u.voceId === p.voceId);
+      if (unitsOfVoce.length) {
+        let rem = amt;
+        unitsOfVoce.forEach(u => {
+          if (rem <= 0) return;
+          const already = perUnita[u.id] || 0;
+          const cap = Math.max(0, u.amount - already);
+          const put = Math.min(rem, cap);
+          perUnita[u.id] = already + put;
+          rem -= put;
+        });
+        if (rem > 0) generici += rem;
+        return;
+      }
+      generici += amt;
+    });
+
+    const result = {};
+    let surplusSpecifico = 0;
+    units.forEach(u => {
+      const spec = perUnita[u.id] || 0;
+      const copertoSpec = Math.min(spec, u.amount);
+      surplusSpecifico += Math.max(0, spec - u.amount);
+      result[u.id] = { unita: u, dovuto: u.amount, coperto: copertoSpec, saldo: u.amount - copertoSpec, stato: 'unpaid' };
+    });
+
+    let disponibile = generici + surplusSpecifico;
+    units.forEach(u => {
+      if (disponibile <= 0) return;
+      const r = result[u.id];
+      if (r.saldo <= 0) return;
+      const aggiungi = Math.min(disponibile, r.saldo);
+      r.coperto += aggiungi;
+      r.saldo -= aggiungi;
+      disponibile -= aggiungi;
+    });
+
+    units.forEach(u => {
+      const r = result[u.id];
+      if (r.saldo <= 0.001 && r.dovuto > 0) r.stato = 'paid';
+      else if (r.coperto > 0.001) r.stato = 'partial';
+      else r.stato = 'unpaid';
+    });
+    return result;
+  }
+
+  function overdueOf(name) {
+    const today = todayISO();
+    const fifo = fifoForPerson(name);
+    let total = 0;
+    Object.values(fifo).forEach(r => {
+      if (!r.unita.scadenza || r.unita.scadenza >= today) return;
+      if (r.saldo > 0.001) total += r.saldo;
+    });
+    return total;
+  }
+
+  function statusOf(name) {
+    const due = dovutoOf(name);
+    const paid = paidOf(name);
+    if (due === 0 && paid === 0) return { key:'zero', label:'—' };
+    if (paid === 0) return { key:'unpaid', label:'Non pagato' };
+    if (paid > due + 0.001) return { key:'over', label:'Eccedenza' };
+    if (due - paid <= 0.001) return { key:'paid', label:'Pagato' };
+    return { key:'partial', label:'Parziale' };
+  }
+
+  function voceSummary(voceId) {
+    const voce = state.voci.find(v => v.id === voceId);
+    if (!voce) return null;
+    const today = todayISO();
+    const units = unitaOfVoce(voce);
+    const people = state.names.filter(n => appliesToMe(voce, n));
+
+    const details = people.map(n => {
+      const fifo = fifoForPerson(n);
+      let dovuto = 0, coperto = 0, saldo = 0;
+      let isLate = false;
+      units.forEach(u => {
+        const info = fifo[u.id];
+        if (info) { dovuto += info.dovuto; coperto += info.coperto; saldo += info.saldo; }
+        else { dovuto += u.amount; saldo += u.amount; }
+        if (u.scadenza && u.scadenza < today && (!info || info.saldo > 0.001)) isLate = true;
+      });
+      const stato = saldo <= 0.001 ? 'paid' : (coperto > 0.001 ? 'partial' : 'unpaid');
+      return { name: n, dovuto, coperto, saldo, stato, isLate };
+    });
+
+    let rateStats = null;
+    if (voce.isRate && units.length > 1) {
+      rateStats = units.map(u => {
+        let totDovuto = 0, totCoperto = 0, nPaid = 0, nPartial = 0, nUnpaid = 0, nLate = 0;
+        const isLateRate = u.scadenza && u.scadenza < today;
+        people.forEach(n => {
+          const fifo = fifoForPerson(n);
+          const info = fifo[u.id] || { dovuto: u.amount, coperto: 0, saldo: u.amount, stato: 'unpaid' };
+          totDovuto += info.dovuto;
+          totCoperto += info.coperto;
+          if (info.stato === 'paid') nPaid++;
+          else if (info.stato === 'partial') nPartial++;
+          else nUnpaid++;
+          if (isLateRate && info.saldo > 0.001) nLate++;
+        });
+        return { unita: u, totDovuto, totCoperto, totSaldo: totDovuto - totCoperto, nPaid, nPartial, nUnpaid, nLate, isLate: isLateRate };
+      });
+    }
+
+    const totDovuto = details.reduce((s, d) => s + d.dovuto, 0);
+    const totCoperto = details.reduce((s, d) => s + d.coperto, 0);
+    const nPaid = details.filter(d => d.stato === 'paid').length;
+    const nPartial = details.filter(d => d.stato === 'partial').length;
+    const nUnpaid = details.filter(d => d.stato === 'unpaid').length;
+    const nLate = details.filter(d => d.isLate).length;
+
+    return {
+      voce, people: details, totDovuto, totCoperto, totSaldo: totDovuto - totCoperto,
+      nPaid, nPartial, nUnpaid, nTot: people.length, nLate,
+      isOverdue: nLate > 0, rateStats
+    };
+  }
+
+  // ================================================================
+  // RENDER
+  // ================================================================
+  function targetLabel(item) {
+    if (item.appliesTo === 'all') return { label: 'Tutti', cls: 'all' };
+    const n = item.appliesTo.length;
+    return { label: n === 1 ? item.appliesTo[0].split(' ')[0] : `${n} persone`, cls: '' };
+  }
+
+  function renderVoci() {
+    const el = $('vociList');
+    if (!state.voci.length) {
+      el.innerHTML = `<div class="empty">Nessuna voce. Clicca <b>+ Nuova voce</b> per aggiungere la prima (es. Quota corso 50 €).</div>`;
+      return;
+    }
+    const today = todayISO();
+    el.innerHTML = state.voci.map(v => {
+      const t = targetLabel(v);
+      const s = voceSummary(v.id);
+      const pct = s.totDovuto > 0 ? Math.min(100, s.totCoperto / s.totDovuto * 100) : 0;
+      let scadTxt = '', isLateClass = '';
+      if (v.isRate) {
+        const rateSorted = (v.rate || []).slice().sort((a,b) => (a.scadenza||'').localeCompare(b.scadenza||''));
+        const nextRate = rateSorted.find(r => {
+          const info = s.rateStats ? s.rateStats.find(rs => rs.unita.rateId === r.id) : null;
+          return info && info.totSaldo > 0.001;
+        }) || rateSorted[rateSorted.length - 1];
+        if (nextRate && nextRate.scadenza) {
+          const days = daysBetween(nextRate.scadenza, today);
+          if (days > 0) { scadTxt = `<span class="late-badge">· ⏰ scaduta il ${fmtDate(nextRate.scadenza)}</span>`; isLateClass = 'overdue'; }
+          else if (days === 0) scadTxt = `<span class="late-badge">· ⏰ scade oggi</span>`;
+          else scadTxt = `· prossima ${fmtDate(nextRate.scadenza)}`;
+        }
+      } else if (v.scadenza) {
+        const days = daysBetween(v.scadenza, today);
+        if (s.totSaldo <= 0.001) scadTxt = `<span style="color:var(--muted);">· Scaduta il ${fmtDate(v.scadenza)}</span>`;
+        else if (days > 0) { scadTxt = `<span class="late-badge">· ⏰ Scaduta il ${fmtDate(v.scadenza)} (${days}g fa)</span>`; isLateClass = 'overdue'; }
+        else if (days === 0) scadTxt = `<span class="late-badge">· ⏰ Scade oggi</span>`;
+        else if (days >= -7) scadTxt = `<span class="soon-badge">· Scade tra ${-days}g</span>`;
+        else scadTxt = `· Scade il ${fmtDate(v.scadenza)}`;
+      }
+
+      const catTag = v.categoria ? ` <span class="voce-cat-tag">${esc(v.categoria)}</span>` : '';
+      const rateTag = v.isRate ? ` <span class="rate-tag">${(v.rate||[]).length} rate</span>` : '';
+
+      let metaTxt = '';
+      if (v.isRate && s.rateStats) {
+        const parts = s.rateStats.map(rs => {
+          const n = rs.unita.rateId ? (v.rate.find(r => r.id === rs.unita.rateId)?.numero || '?') : '?';
+          return `R${n} ${rs.nPaid}/${s.nTot}`;
+        });
+        metaTxt = `${s.nPaid}/${s.nTot} completi · ${parts.join(' · ')}${s.nLate > 0 ? ` · <span style="color:var(--danger);">${s.nLate} in ritardo</span>` : ''} ${scadTxt}`;
+      } else {
+        metaTxt = `${s.nPaid}/${s.nTot} pagato · ${s.nPartial} parziali · ${s.nUnpaid} da pagare${s.nLate > 0 ? ` · <span style="color:var(--danger);">${s.nLate} in ritardo</span>` : ''} ${scadTxt}`;
+      }
+
+      return `
+        <div class="list-item clickable ${isLateClass} ${v.isRate ? 'is-rate' : ''}" data-id="${v.id}" data-action="open-voce">
+          <div style="flex:1;min-width:0;">
+            <div class="desc">${esc(v.desc)}${catTag}${rateTag}${s.isOverdue && s.nLate > 0 ? ` <span style="color:var(--danger);">⏰</span>` : ''}</div>
+            <div class="meta">${metaTxt}</div>
+          </div>
+          <span class="target ${t.cls}">${esc(t.label)}</span>
+          <div class="progress-mini">
+            <span>${fmt(s.totCoperto)} / ${fmt(s.totDovuto)}</span>
+            <div class="bar"><div style="width:${pct}%"></div></div>
+          </div>
+          <span class="amount">${fmt(v.amount)}</span>
+          <div class="actions">
+            <button class="icon-btn" data-kind="voce" data-dup="${v.id}" title="Duplica">📄</button>
+            <button class="icon-btn" data-kind="voce" data-edit="${v.id}" title="Modifica">✏️</button>
+            <button class="icon-btn" data-kind="voce" data-del="${v.id}" title="Elimina">🗑️</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderPagamenti() {
+    const el = $('paymentsList');
+    if (!state.pagamenti.length) {
+      el.innerHTML = `<div class="empty">Nessun pagamento registrato. Clicca <b>+ Nuovo pagamento</b> per aggiungere il primo (es. Bonifico prima rata 50 €).</div>`;
+      return;
+    }
+    const sorted = state.pagamenti.slice().sort((a,b) => (b.date||'').localeCompare(a.date||''));
+    el.innerHTML = sorted.map(p => {
+      const t = targetLabel(p);
+      const metaParts = [];
+      if (p.date) metaParts.push(fmtDate(p.date));
+      let voceTag = '';
+      if (p.voceId) {
+        if (p.voceId.includes('::')) {
+          const [vId, rId] = p.voceId.split('::');
+          const v = state.voci.find(x => x.id === vId);
+          if (v) {
+            const r = (v.rate || []).find(x => x.id === rId);
+            voceTag = `<span class="voce-tag">↳ ${esc(v.desc)} · ${esc(r ? (r.desc || 'Rata ' + r.numero) : '?')}</span>`;
+          }
+        } else {
+          const v = state.voci.find(x => x.id === p.voceId);
+          if (v) voceTag = `<span class="voce-tag">↳ ${esc(v.desc)}</span>`;
+        }
+      }
+      return `
+        <div class="list-item paid" data-id="${p.id}">
+          <div style="flex:1;min-width:0;">
+            <div class="desc">${esc(p.desc)} ${voceTag}</div>
+            ${metaParts.length ? `<div class="meta">${esc(metaParts.join(' · '))}</div>` : ''}
+          </div>
+          <span class="target ${t.cls}">${esc(t.label)}</span>
+          <span class="amount">+${fmt(p.amount)}</span>
+          <div class="actions">
+            <button class="icon-btn" data-kind="pagamento" data-dup="${p.id}" title="Duplica">📄</button>
+            <button class="icon-btn" data-kind="pagamento" data-edit="${p.id}" title="Modifica">✏️</button>
+            <button class="icon-btn" data-kind="pagamento" data-del="${p.id}" title="Elimina">🗑️</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openVoceDetail(voceId) {
+    const s = voceSummary(voceId);
+    if (!s) return;
+    currentVoceId = voceId;
+    voceFilter = 'all';
+    renderVoceDetail();
+    $('modalBackdrop').classList.add('show');
+  }
+
+  function renderVoceDetail() {
+    const s = voceSummary(currentVoceId);
+    if (!s) return;
+    const v = s.voce;
+    const t = targetLabel(v);
+    const pct = s.totDovuto > 0 ? Math.min(100, s.totCoperto / s.totDovuto * 100) : 0;
+    const today = todayISO();
+
+    let people = s.people;
+    if (voceFilter === 'paid') people = people.filter(p => p.stato === 'paid');
+    else if (voceFilter === 'partial') people = people.filter(p => p.stato === 'partial');
+    else if (voceFilter === 'unpaid') people = people.filter(p => p.stato === 'unpaid');
+    else if (voceFilter === 'late') people = people.filter(p => p.isLate);
+
+    const order = { unpaid: 0, partial: 1, paid: 2 };
+    people = people.slice().sort((a,b) => {
+      if (a.isLate !== b.isLate) return a.isLate ? -1 : 1;
+      const d = order[a.stato] - order[b.stato];
+      if (d !== 0) return d;
+      return a.name.localeCompare(b.name);
+    });
+
+    const peopleHtml = people.length === 0
+      ? `<div style="padding:20px;text-align:center;color:var(--muted);font-size:.9rem;">Nessuna persona in questo filtro</div>`
+      : people.map(p => {
+        const pctP = p.dovuto > 0 ? Math.round(p.coperto / p.dovuto * 100) : 0;
+        const amtTxt = p.stato === 'paid'
+          ? fmt(p.coperto)
+          : (p.stato === 'partial' ? `${fmt(p.coperto)} / ${fmt(p.dovuto)}` : fmt(p.dovuto));
+        const nota = state.noteVP[vpKey(v.id, p.name)] || '';
+        return `
+          <div class="person-row ${p.stato}" style="flex-wrap:wrap;">
+            <span class="nm">${esc(p.name)}${p.isLate ? ' <span class="late-icon" title="In ritardo">⏰</span>' : ''}</span>
+            <span class="pct-mini">${pctP}%</span>
+            <span class="stat-amt">${amtTxt}</span>
+            <button class="nota-btn ${nota ? 'has-nota' : ''}" data-nota-vp="${esc(p.name)}" title="${nota ? esc(nota) : 'Aggiungi nota'}">📝</button>
+            <button class="go-btn" data-goto-person="${esc(p.name)}" title="Apri dettaglio persona">→</button>
+            ${nota ? `<span class="nota-row">📝 ${esc(nota)}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+
+    let rateHtml = '';
+    if (v.isRate && s.rateStats) {
+      rateHtml = `
+        <div class="section-title">📅 Dettaglio rate</div>
+        <div class="rate-stats">
+          ${s.rateStats.map(rs => {
+            const rpct = rs.totDovuto > 0 ? Math.round(rs.totCoperto / rs.totDovuto * 100) : 0;
+            const stato = rs.totSaldo <= 0.001 ? 'paid' : (rs.totCoperto > 0.001 ? 'partial' : 'unpaid');
+            const scadInfo = rs.unita.scadenza
+              ? (rs.isLate ? `<span style="color:var(--danger);font-weight:600;">⏰ ${fmtDate(rs.unita.scadenza)}</span>` : `scad. ${fmtDate(rs.unita.scadenza)}`)
+              : '';
+            return `
+              <div class="rate-stat ${stato}">
+                <span class="rn">${esc(rs.unita.shortDesc)}</span>
+                <span class="desc">
+                  ${rs.nPaid}/${s.nTot} pagato · ${rs.nPartial} parziali · ${rs.nUnpaid} da pagare
+                  ${scadInfo ? ' · ' + scadInfo : ''}
+                </span>
+                <span class="pct-mini" style="color:var(--${stato === 'paid' ? 'success' : stato === 'partial' ? 'warning' : 'danger'});">${rpct}%</span>
+                <span class="amt-s">${fmt(rs.totCoperto)} / ${fmt(rs.totDovuto)}</span>
+                <button class="small ghost" data-filtra-rata="${rs.unita.rateId}" title="Filtra tabella per questa rata">🔎</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    let scadLine = '';
+    if (!v.isRate && v.scadenza) {
+      const days = daysBetween(v.scadenza, today);
+      if (days > 0 && s.totSaldo > 0.001) scadLine = `<div style="color:var(--danger);font-weight:600;margin-top:4px;">⏰ Scaduta il ${fmtDate(v.scadenza)} — ${days} giorni fa</div>`;
+      else if (days > 0) scadLine = `<div style="color:var(--muted);font-size:.85rem;margin-top:4px;">Scaduta il ${fmtDate(v.scadenza)} (tutto pagato)</div>`;
+      else if (days === 0) scadLine = `<div style="color:var(--danger);font-weight:600;margin-top:4px;">⏰ Scade oggi</div>`;
+      else scadLine = `<div style="color:var(--muted);font-size:.85rem;margin-top:4px;">Scade il ${fmtDate(v.scadenza)} (tra ${-days} giorni)</div>`;
+    }
+
+    const catLine = v.categoria ? `<span class="voce-cat-tag" style="margin-left:6px;">${esc(v.categoria)}</span>` : '';
+    const rateLine = v.isRate ? `<span class="rate-tag" style="margin-left:6px;">${(v.rate||[]).length} rate</span>` : '';
+
+    $('modalContent').innerHTML = `
+      <div class="voce-detail-header ${s.isOverdue && s.nLate > 0 ? 'overdue' : ''} ${v.isRate ? 'rate' : ''}">
+        <h3>${esc(v.desc)}${catLine}${rateLine}</h3>
+        <div class="sub">${v.isRate ? 'Piano rate' : fmt(v.amount) + ' per persona'} · ${esc(t.label)} · ${s.nTot} persone</div>
+        ${scadLine}
+        <div class="tot">${fmt(s.totCoperto)} <span style="font-size:.7em;color:var(--muted);font-weight:400;">/ ${fmt(s.totDovuto)}</span></div>
+        <div class="voce-progress">
+          <div class="bar"><div style="width:${pct}%"></div></div>
+          <span class="pct">${pct.toFixed(0)}%</span>
+        </div>
+      </div>
+
+      <div class="stats" style="margin-bottom:12px;">
+        <div class="stat paid"><div class="label">Incassato</div><div class="value">${fmt(s.totCoperto)}</div></div>
+        <div class="stat missing"><div class="label">Mancante</div><div class="value">${fmt(s.totSaldo)}</div></div>
+        <div class="stat"><div class="label">Pagato</div><div class="value">${s.nPaid}</div></div>
+        <div class="stat"><div class="label">Parziali</div><div class="value">${s.nPartial}</div></div>
+        <div class="stat"><div class="label">Da pagare</div><div class="value" style="color:var(--danger);">${s.nUnpaid}</div></div>
+      </div>
+
+      ${rateHtml}
+
+      <div class="voce-chips" id="voceChips">
+        <div class="voce-chip ${voceFilter==='all'?'active':''}" data-vf="all">Tutti <span class="c">${s.nTot}</span></div>
+        ${s.isOverdue ? `<div class="voce-chip late ${voceFilter==='late'?'active':''}" data-vf="late">⏰ In ritardo <span class="c">${s.nLate}</span></div>` : ''}
+        <div class="voce-chip ${voceFilter==='unpaid'?'active':''}" data-vf="unpaid">Da pagare <span class="c">${s.nUnpaid}</span></div>
+        <div class="voce-chip ${voceFilter==='partial'?'active':''}" data-vf="partial">Parziali <span class="c">${s.nPartial}</span></div>
+        <div class="voce-chip ${voceFilter==='paid'?'active':''}" data-vf="paid">Pagato <span class="c">${s.nPaid}</span></div>
+      </div>
+
+      <div class="voce-actions-row">
+        <span class="lbl">🔎 Filtra tabella principale:</span>
+        <button class="small ghost" data-filtra-voce="paid">✓ Solo chi ha pagato</button>
+        <button class="small ghost" data-filtra-voce="unpaid">✗ Solo chi NON ha pagato</button>
+        <button class="small ghost" data-filtra-voce="partial">🟡 Solo parziali</button>
+      </div>
+
+      <div class="person-rows">${peopleHtml}</div>
+
+      <div class="actions">
+        <button class="secondary" data-close-modal>Chiudi</button>
+        <button class="ghost" data-print-voce>🖨️ Stampa/PDF</button>
+        <button data-copy-voce-morosi>Copia chi manca</button>
+      </div>
+    `;
+  }
+
+  function printVoce(voceId) {
+    const s = voceSummary(voceId);
+    if (!s) return;
+    const v = s.voce;
+    const t = targetLabel(v);
+    const rows = s.people.slice().sort((a,b) => {
+      const order = { unpaid: 0, partial: 1, paid: 2 };
+      const d = order[a.stato] - order[b.stato];
+      if (d !== 0) return d;
+      return a.name.localeCompare(b.name);
+    }).map(p => {
+      const nota = state.noteVP[vpKey(v.id, p.name)] || '';
+      const stato = p.stato === 'paid' ? 'Pagato' : p.stato === 'partial' ? 'Parziale' : (p.isLate ? 'In ritardo' : 'Da pagare');
+      return `<tr>
+        <td>${esc(p.name)}${p.isLate ? ' ⏰' : ''}</td>
+        <td style="text-align:right">${fmt(p.dovuto)}</td>
+        <td style="text-align:right">${fmt(p.coperto)}</td>
+        <td style="text-align:right"><b>${p.saldo > 0.001 ? fmt(p.saldo) : '—'}</b></td>
+        <td>${stato}</td>
+        <td>${nota ? esc(nota) : ''}</td>
+      </tr>`;
+    }).join('');
+
+    let rateSection = '';
+    if (v.isRate && s.rateStats) {
+      rateSection = `
+        <h2 style="font-size:1rem;margin-top:20px;">Dettaglio rate</h2>
+        <table><thead><tr><th>Rata</th><th style="text-align:right">Incassato</th><th style="text-align:right">Dovuto</th><th style="text-align:right">Manca</th><th>Scadenza</th></tr></thead>
+        <tbody>${s.rateStats.map(rs => `
+          <tr>
+            <td>${esc(rs.unita.shortDesc)}</td>
+            <td style="text-align:right">${fmt(rs.totCoperto)}</td>
+            <td style="text-align:right">${fmt(rs.totDovuto)}</td>
+            <td style="text-align:right"><b>${rs.totSaldo > 0.001 ? fmt(rs.totSaldo) : '—'}</b></td>
+            <td>${rs.unita.scadenza ? fmtDate(rs.unita.scadenza) : ''}${rs.isLate ? ' ⏰' : ''}</td>
+          </tr>
+        `).join('')}</tbody></table>
+      `;
+    }
+
+    const win = window.open('', '_blank');
+    win.document.write(`
+      <!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(v.desc)}</title>
+      <style>
+        body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#1f2937;max-width:900px;margin:0 auto}
+        h1{font-size:1.4rem;margin:0 0 4px}
+        .sub{color:#6b7280;font-size:.9rem;margin-bottom:16px}
+        .tot{font-size:1.3rem;margin:12px 0}
+        .tot b{color:#16a34a}
+        table{width:100%;border-collapse:collapse;margin-top:16px;font-size:.85rem}
+        th,td{padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:left}
+        th{background:#f3f4f6;font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;color:#6b7280}
+        .footer{margin-top:24px;font-size:.75rem;color:#6b7280;text-align:center}
+        @media print { body { padding: 8px; } }
+      </style></head><body>
+      <h1>${esc(v.desc)}${v.categoria ? ' · ' + esc(v.categoria) : ''}${v.isRate ? ' · ' + (v.rate||[]).length + ' rate' : ''}</h1>
+      <div class="sub">${v.isRate ? 'Piano rate' : fmt(v.amount) + ' per persona'} · ${esc(t.label)} · ${s.nTot} persone</div>
+      <div class="tot"><b>${fmt(s.totCoperto)}</b> incassati su ${fmt(s.totDovuto)}${s.totSaldo > 0.001 ? ` · <span style="color:#dc2626">Mancano ${fmt(s.totSaldo)}</span>` : ' · <span style="color:#16a34a">✓ Tutto incassato</span>'}</div>
+      <div>✅ Pagato: <b>${s.nPaid}</b> · 🟡 Parziali: <b>${s.nPartial}</b> · ❌ Da pagare: <b>${s.nUnpaid}</b>${s.isOverdue ? ` · ⏰ In ritardo: <b>${s.nLate}</b>` : ''}</div>
+      ${rateSection}
+      <h2 style="font-size:1rem;margin-top:20px;">Dettaglio persone</h2>
+      <table><thead><tr><th>Nome</th><th style="text-align:right">Dovuto</th><th style="text-align:right">Pagato</th><th style="text-align:right">Manca</th><th>Stato</th><th>Nota</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="footer">Stampato il ${fmtDate(todayISO())}</div>
+      </body></html>
+    `);
+    win.document.close();
+    setTimeout(() => win.print(), 300);
+  }
+
+  // ================================================================
+  // FORM
+  // ================================================================
+  let formIsRate = false;
+  let formRateList = [];
+
+  function makeEmptyRate(numero, amount) {
+    return { id: uid(), numero, desc: '', amount: amount || 0, scadenza: '' };
+  }
+
+  function renderRateEditor() {
+    const container = $('fRateEditorInner');
+    if (!container) return;
+    const tot = formRateList.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    container.innerHTML = formRateList.map((r, idx) => `
+      <div class="rate-row" data-rate-id="${r.id}">
+        <span class="num">Rata ${r.numero}</span>
+        <input type="number" step="0.01" min="0" class="rate-amount" data-rate-id="${r.id}" placeholder="Importo" value="${r.amount || ''}">
+        <input type="date" class="rate-scad" data-rate-id="${r.id}" value="${r.scadenza || ''}">
+        <input type="text" class="rate-desc" data-rate-id="${r.id}" placeholder="Descrizione (opzionale)" value="${esc(r.desc || '')}">
+        <button type="button" class="rm-rate" data-rm-rate="${r.id}" title="Rimuovi">✕</button>
+      </div>
+    `).join('') + `
+      <div class="rate-tot">
+        <span>Totale piano rate</span>
+        <span>${fmt(tot)}</span>
+      </div>
+    `;
+  }
+
+  function openForm(kind, item, preselect) {
+    formKind = kind;
+    editingId = item ? item.id : null;
+    formTarget = item ? (item.appliesTo === 'all' ? 'all' : 'some') : (preselect && preselect.length ? 'some' : 'all');
+    formSelected = new Set(
+      item && Array.isArray(item.appliesTo) ? item.appliesTo :
+      preselect ? preselect : []
+    );
+    formSearch = '';
+
+    const isVoce = kind === 'voce';
+    const title = (item ? 'Modifica ' : 'Nuova ') + (isVoce ? 'voce da pagare' : 'pagamento ricevuto');
+    const desc = item ? item.desc : '';
+    const amount = item ? item.amount : '';
+    const date = item && item.date ? item.date : todayISO();
+    const scadenza = isVoce && item && item.scadenza ? item.scadenza : '';
+    const categoria = isVoce && item ? (item.categoria || '') : '';
+    const voceId = !isVoce && item ? (item.voceId || '') : '';
+
+    formIsRate = isVoce && item ? !!item.isRate : false;
+    formRateList = (isVoce && item && Array.isArray(item.rate)) ? item.rate.map(r => ({ ...r })) : [];
+
+    let voceOptions = '';
+    state.voci.forEach(v => {
+      if (v.isRate && Array.isArray(v.rate) && v.rate.length) {
+        voceOptions += `<optgroup label="${esc(v.desc)} (a rate)">`;
+        v.rate.forEach(r => {
+          const optVal = v.id + '::' + r.id;
+          const sel = voceId === optVal ? 'selected' : '';
+          voceOptions += `<option value="${optVal}" ${sel}>${esc(v.desc)} · ${esc(r.desc || 'Rata ' + r.numero)} (${fmt(r.amount)})</option>`;
+        });
+        voceOptions += `</optgroup>`;
+      } else {
+        const sel = voceId === v.id ? 'selected' : '';
+        voceOptions += `<option value="${v.id}" ${sel}>${esc(v.desc)} (${fmt(v.amount)})</option>`;
+      }
+    });
+
+    const categorieEsistenti = [...new Set(state.voci.map(v => v.categoria).filter(Boolean))];
+
+    $('modalContent').innerHTML = `
+      <h3>${title}${preselect && preselect.length ? ` <span style="color:var(--primary);font-size:.85rem;">— per ${preselect.length} persone</span>` : ''}</h3>
+      <label>Descrizione
+        <input type="text" id="fDesc" placeholder="${isVoce ? 'es. Quota corso, Maglia' : 'es. Bonifico, Contanti prima rata'}" value="${esc(desc)}">
+      </label>
+      ${isVoce ? `
+        <div style="font-size:.85rem;color:var(--muted);margin-bottom:8px;">Tipo di pagamento:</div>
+        <div class="radio-row" style="margin-bottom:12px;">
+          <label><input type="radio" name="fRateMode" value="single" ${!formIsRate ? 'checked' : ''}> Singolo</label>
+          <label><input type="radio" name="fRateMode" value="rate" ${formIsRate ? 'checked' : ''}> 💳 A rate</label>
+        </div>
+        <div id="fSingleWrap" style="display:${formIsRate ? 'none' : 'block'};">
+          <label>Importo (€) <span style="color:var(--muted);font-weight:400;">— per persona</span>
+            <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" value="${amount}">
+          </label>
+          <label>Scadenza (opzionale)
+            <input type="date" id="fScadenza" value="${scadenza}">
+          </label>
+        </div>
+        <div id="fRateWrap" style="display:${formIsRate ? 'block' : 'none'};">
+          <div class="rate-editor">
+            <div class="head">
+              <span class="lbl">💳 Piano rate</span>
+              <button type="button" class="small ghost" id="addRateBtn">+ Aggiungi rata</button>
+              <button type="button" class="small ghost" id="splitRateBtn" title="Divide equamente una cifra in N rate">÷ Dividi equamente</button>
+            </div>
+            <div id="fRateEditorInner"></div>
+          </div>
+        </div>
+        <label>Categoria (opzionale)
+          <input type="text" id="fCategoria" list="categorieEsistenti" placeholder="es. Corso, Extra, Spese" value="${esc(categoria)}">
+          <datalist id="categorieEsistenti">
+            ${categorieEsistenti.map(c => `<option value="${esc(c)}">`).join('')}
+          </datalist>
+        </label>
+      ` : `
+        <label>Importo (€) <span style="color:var(--muted);font-weight:400;">— per persona</span>
+          <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" value="${amount}">
+        </label>
+        <label>Data (opzionale)
+          <input type="date" id="fDate" value="${date}">
+        </label>
+        <label>Collega a voce o rata specifica <span style="color:var(--muted);font-weight:400;">— opzionale</span>
+          <select id="fVoceId">
+            <option value="">🎯 Generico (copre le voci in ordine)</option>
+            ${voceOptions}
+          </select>
+        </label>
+      `}
+      <div style="font-size:.85rem;color:var(--muted);margin-top:4px;">Applica a:</div>
+      <div class="radio-row">
+        <label><input type="radio" name="fTarget" value="all" ${formTarget === 'all' ? 'checked' : ''}> Tutti</label>
+        <label><input type="radio" name="fTarget" value="some" ${formTarget === 'some' ? 'checked' : ''}> Solo alcuni</label>
+      </div>
+      <div id="fSelection" style="display:${formTarget === 'some' ? 'block' : 'none'};">
+        <input type="search" id="fSearch" placeholder="🔍 Cerca nome..." value="">
+        <div style="font-size:.78rem;color:var(--muted);margin:6px 0;">Selezionati: <b id="fSelCount">0</b></div>
+        <div class="names-select" id="fNamesList"></div>
+      </div>
+      <div class="actions">
+        <button class="secondary" data-close-modal>Annulla</button>
+        <button id="fSaveBtn" class="${isVoce ? '' : 'success'}">💾 Salva</button>
+      </div>
+    `;
+
+    if (isVoce) {
+      if (formIsRate && formRateList.length === 0) {
+        formRateList = [makeEmptyRate(1), makeEmptyRate(2), makeEmptyRate(3)];
+      }
+      renderRateEditor();
+    }
+
+    renderNamesList();
+    $('modalBackdrop').classList.add('show');
+    setTimeout(() => $('fDesc').focus(), 50);
+  }
+
+  function renderNamesList() {
+    const list = $('fNamesList');
+    if (!list) return;
+    const q = formSearch.toLowerCase().trim();
+    const filtered = state.names.filter(n => !q || n.toLowerCase().includes(q));
+    let html = `<div class="ns-tools">
+      <button class="ghost small" type="button" data-select-all>Seleziona tutti</button>
+      <button class="ghost small" type="button" data-select-none>Deseleziona tutti</button>
+    </div>`;
+    if (!filtered.length) html += `<div style="padding:14px;text-align:center;color:var(--muted);font-size:.85rem;">Nessun nome</div>`;
+    else html += filtered.map(n => `
+      <label class="name-item">
+        <input type="checkbox" data-name="${esc(n)}" ${formSelected.has(n) ? 'checked' : ''}>
+        <span>${esc(n)}</span>
+      </label>
+    `).join('');
+    list.innerHTML = html;
+    const sc = $('fSelCount');
+    if (sc) sc.textContent = formSelected.size;
+  }
+
+  function saveForm() {
+    const desc = $('fDesc').value.trim();
+    if (!desc) { toast('Inserisci una descrizione'); return; }
+
+    let appliesTo;
+    if (formTarget === 'all') appliesTo = 'all';
+    else {
+      if (formSelected.size === 0) { toast('Seleziona almeno una persona'); return; }
+      appliesTo = [...formSelected];
+    }
+
+    const isVoce = formKind === 'voce';
+    const arr = isVoce ? state.voci : state.pagamenti;
+
+    if (isVoce) {
+      const categoria = ($('fCategoria')?.value || '').trim();
+      let amount, scadenza, isRate, rate;
+      if (formIsRate) {
+        if (!formRateList.length) { toast('Aggiungi almeno una rata'); return; }
+        for (const r of formRateList) {
+          if (!r.amount || Number(r.amount) <= 0) { toast(`Rata ${r.numero}: importo mancante`); return; }
+        }
+        amount = formRateList.reduce((s, r) => s + Number(r.amount || 0), 0);
+        isRate = true;
+        rate = formRateList.map((r, i) => ({
+          id: r.id, numero: i + 1,
+          desc: (r.desc || '').trim(),
+          amount: Number(r.amount) || 0,
+          scadenza: r.scadenza || ''
+        }));
+        scadenza = '';
+      } else {
+        amount = parseFloat($('fAmount').value);
+        if (isNaN(amount) || amount < 0) { toast('Inserisci un importo valido'); return; }
+        scadenza = $('fScadenza')?.value || '';
+        isRate = false;
+        rate = [];
+      }
+      pushHistory(editingId ? 'modifica voce' : 'aggiunta voce');
+      if (editingId) {
+        const item = arr.find(x => x.id === editingId);
+        if (item) {
+          item.desc = desc; item.amount = amount; item.appliesTo = appliesTo;
+          item.scadenza = scadenza; item.categoria = categoria;
+          item.isRate = isRate; item.rate = rate;
+        }
+        toast('Voce aggiornata');
+        logEvent('voce', 'Voce modificata: ' + desc, (isRate ? rate.length + ' rate' : fmt(amount)));
+      } else {
+        arr.push({ id: uid(), desc, amount, appliesTo, scadenza, categoria, isRate, rate });
+        toast('Voce aggiunta');
+        logEvent('voce', 'Voce aggiunta: ' + desc, (isRate ? rate.length + ' rate · ' + fmt(amount) : fmt(amount)));
+      }
+    } else {
+      const amount = parseFloat($('fAmount').value);
+      if (isNaN(amount) || amount < 0) { toast('Inserisci un importo valido'); return; }
+      const date = $('fDate')?.value || '';
+      const voceId = $('fVoceId')?.value || '';
+      pushHistory(editingId ? 'modifica pagamento' : 'aggiunta pagamento');
+      if (editingId) {
+        const item = arr.find(x => x.id === editingId);
+        if (item) { item.desc = desc; item.amount = amount; item.appliesTo = appliesTo; item.date = date; item.voceId = voceId; }
+        toast('Pagamento aggiornato');
+        logEvent('pagamento', 'Pagamento modificato: ' + desc, fmt(amount));
+      } else {
+        arr.push({ id: uid(), desc, amount, appliesTo, date, voceId });
+        toast('Pagamento aggiunto');
+        logEvent('pagamento', 'Pagamento aggiunto: ' + desc, fmt(amount));
+      }
+    }
+    save();
+    renderAll();
+    $('modalBackdrop').classList.remove('show');
+  }
+
+  function duplicateItem(kind, id) {
+    const arr = kind === 'voce' ? state.voci : state.pagamenti;
+    const item = arr.find(x => x.id === id);
+    if (!item) return;
+    pushHistory('duplicazione');
+    const copy = {
+      id: uid(), desc: item.desc + ' (copia)',
+      amount: item.amount,
+      appliesTo: Array.isArray(item.appliesTo) ? [...item.appliesTo] : item.appliesTo
+    };
+    if (kind === 'voce') {
+      copy.scadenza = item.scadenza || '';
+      copy.categoria = item.categoria || '';
+      copy.isRate = !!item.isRate;
+      copy.rate = Array.isArray(item.rate) ? item.rate.map(r => ({ ...r, id: uid() })) : [];
+      state.voci.push(copy);
+    } else {
+      copy.date = item.date || todayISO();
+      copy.voceId = item.voceId || '';
+      state.pagamenti.push(copy);
+    }
+    save(); renderAll();
+    logEvent(kind === 'voce' ? 'voce' : 'pagamento', (kind === 'voce' ? 'Voce duplicata: ' : 'Pagamento duplicato: ') + item.desc);
+    toast('📄 Duplicato');
+  }
+
+  function deleteItem(kind, id) {
+    const arr = kind === 'voce' ? state.voci : state.pagamenti;
+    const item = arr.find(x => x.id === id);
+    if (!item) return;
+    const label = kind === 'voce' ? 'voce' : 'pagamento';
+    if (!confirm(`Eliminare il ${label} "${item.desc}" (${fmt(item.amount)})?`)) return;
+    pushHistory('eliminazione ' + label);
+    logEvent(kind === 'voce' ? 'voce' : 'pagamento', (kind === 'voce' ? 'Voce eliminata: ' : 'Pagamento eliminato: ') + item.desc, fmt(item.amount));
+    if (kind === 'voce') {
+      state.voci = state.voci.filter(x => x.id !== id);
+      Object.keys(state.noteVP).forEach(k => { if (k.startsWith(id + '|')) delete state.noteVP[k]; });
+    } else {
+      state.pagamenti = state.pagamenti.filter(x => x.id !== id);
+    }
+    save(); renderAll();
+    toast(`${label.charAt(0).toUpperCase()+label.slice(1)} eliminato`);
+  }
+
+  function getRows() {
+    return state.names.map(name => {
+      const due = dovutoOf(name);
+      const paid = paidOf(name);
+      const overdue = overdueOf(name);
+      const myPays = state.pagamenti.filter(p => appliesToMe(p, name) && p.date);
+      const lastPayDate = myPays.length ? myPays.map(p => p.date).sort().slice(-1)[0] : '';
+      return {
+        name, due, paid, saldo: due - paid, overdue,
+        nPay: countPaymentsOf(name),
+        lastPayDate,
+        status: statusOf(name),
+        note: state.people[name].note || ''
+      };
+    });
+  }
+
+  function matchSearch(row) {
+    const q = ui.search.toLowerCase().trim();
+    if (!q) return true;
+    if (row.name.toLowerCase().includes(q)) return true;
+    if (row.note && row.note.toLowerCase().includes(q)) return true;
+    if (state.voci.some(v => appliesToMe(v, row.name) && (v.desc.toLowerCase().includes(q) || (v.categoria||'').toLowerCase().includes(q)))) return true;
+    if (Object.keys(state.noteVP).some(k => k.endsWith('|' + row.name) && state.noteVP[k].toLowerCase().includes(q))) return true;
+    if (state.pagamenti.some(p => appliesToMe(p, row.name) && p.desc.toLowerCase().includes(q))) return true;
+    return false;
+  }
+
+  function matchVoceFilter(row) {
+    if (!ui.voceFilterId || !ui.voceFilterMode) return true;
+    const v = state.voci.find(x => x.id === ui.voceFilterId);
+    if (!v) return false;
+    const units = unitaOfVoce(v);
+    const considered = ui.voceFilterRateId
+      ? units.filter(u => u.rateId === ui.voceFilterRateId)
+      : units;
+    if (!considered.length) return false;
+    const fifo = fifoForPerson(row.name);
+    let saldoTot = 0, copertoTot = 0, dovutoTot = 0;
+    considered.forEach(u => {
+      const info = fifo[u.id] || { dovuto: u.amount, coperto: 0, saldo: u.amount };
+      dovutoTot += info.dovuto;
+      copertoTot += info.coperto;
+      saldoTot += info.saldo;
+    });
+    let stato = 'unpaid';
+    if (saldoTot <= 0.001 && dovutoTot > 0) stato = 'paid';
+    else if (copertoTot > 0.001) stato = 'partial';
+    if (ui.voceFilterMode === 'paid') return stato === 'paid';
+    if (ui.voceFilterMode === 'unpaid') return stato === 'unpaid';
+    if (ui.voceFilterMode === 'partial') return stato === 'partial';
+    return true;
+  }
+
+  function filteredSorted() {
+    let rows = getRows();
+    rows = rows.filter(matchSearch);
+    rows = rows.filter(matchVoceFilter);
+    switch (ui.filter) {
+      case 'morosi': rows = rows.filter(r => r.saldo > 0.001); break;
+      case 'late': rows = rows.filter(r => r.overdue > 0.001); break;
+      case 'paid': rows = rows.filter(r => r.status.key === 'paid'); break;
+      case 'partial': rows = rows.filter(r => r.status.key === 'partial'); break;
+      case 'unpaid': rows = rows.filter(r => r.status.key === 'unpaid'); break;
+      case 'over': rows = rows.filter(r => r.status.key === 'over'); break;
+    }
+    const [f, d] = ui.sort.split('-');
+    const mul = d === 'desc' ? -1 : 1;
+    rows.sort((a,b) => {
+      if (f === 'name') return a.name.localeCompare(b.name) * mul;
+      if (f === 'saldo') return (a.saldo - b.saldo) * mul;
+      if (f === 'late') return (a.overdue - b.overdue) * mul;
+      if (f === 'dovuto') return (a.due - b.due) * mul;
+      if (f === 'pagato') return (a.paid - b.paid) * mul;
+      return 0;
+    });
+    return rows;
+  }
+
+  function renderChips() {
+    const rows = getRows();
+    $('c-all').textContent = rows.length;
+    $('c-morosi').textContent = rows.filter(r => r.saldo > 0.001).length;
+    $('c-late').textContent = rows.filter(r => r.overdue > 0.001).length;
+    $('c-paid').textContent = rows.filter(r => r.status.key === 'paid').length;
+    $('c-partial').textContent = rows.filter(r => r.status.key === 'partial').length;
+    $('c-unpaid').textContent = rows.filter(r => r.status.key === 'unpaid').length;
+    $('c-over').textContent = rows.filter(r => r.status.key === 'over').length;
+  }
+
+  function renderFilterBanner() {
+    const banner = $('filterBanner');
+    const txt = $('filterBannerText');
+    if (!ui.voceFilterId || !ui.voceFilterMode) { banner.classList.remove('show'); return; }
+    const v = state.voci.find(x => x.id === ui.voceFilterId);
+    if (!v) { ui.voceFilterId = null; ui.voceFilterMode = null; ui.voceFilterRateId = null; banner.classList.remove('show'); return; }
+    let voceLabel = esc(v.desc);
+    if (ui.voceFilterRateId && v.isRate) {
+      const r = (v.rate || []).find(x => x.id === ui.voceFilterRateId);
+      if (r) voceLabel += ' · ' + esc(r.desc || 'Rata ' + r.numero);
+    }
+    const modeLabel = ui.voceFilterMode === 'paid' ? 'hanno pagato' :
+                      ui.voceFilterMode === 'unpaid' ? 'NON hanno pagato' :
+                      ui.voceFilterMode === 'partial' ? 'hanno pagato parzialmente' : '';
+    txt.innerHTML = `🔎 Stai vedendo solo chi <b>${modeLabel}</b> la voce <b>${voceLabel}</b>`;
+    banner.classList.add('show');
+  }
+
+  function renderTable() {
+    const tbody = $('tbody');
+    const rows = filteredSorted();
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Nessun risultato</td></tr>`;
+      updateBatchBar();
+      renderFilterBanner();
+      return;
+    }
+    tbody.innerHTML = rows.map(r => {
+      const isLate = r.overdue > 0.001;
+      const rowCls = isLate ? 'row-late' :
+                     r.status.key === 'paid' ? 'row-paid' :
+                     r.status.key === 'partial' ? 'row-partial' :
+                     r.status.key === 'over' ? 'row-over' : '';
+      const selCls = selected.has(r.name) ? 'selected' : '';
+      const saldoTxt = Math.abs(r.saldo) < 0.001 ? '—' : (r.saldo > 0 ? fmt(r.saldo) : '+' + fmt(Math.abs(r.saldo)));
+      const saldoColor = r.saldo > 0.001 ? 'color:var(--danger)' : (r.saldo < -0.001 ? 'color:var(--info)' : 'color:var(--muted)');
+      const lastPayTxt = r.lastPayDate ? ` · ult. ${fmtDate(r.lastPayDate)}` : '';
+      return `
+        <tr class="${rowCls} ${selCls}" data-name="${esc(r.name)}">
+          <td class="check-cell"><input type="checkbox" class="row-check" data-check="${esc(r.name)}" ${selected.has(r.name)?'checked':''}></td>
+          <td><b>${esc(r.name)}</b></td>
+          <td class="num"><b>${r.due > 0 ? fmt(r.due) : '—'}</b></td>
+          <td class="paid-cell">
+            ${r.paid > 0 ? fmt(r.paid) : '—'}
+            ${r.nPay > 0 ? `<span class="n-pay">${r.nPay} ${r.nPay === 1 ? 'pagamento' : 'pagamenti'}${lastPayTxt}</span>` : ''}
+          </td>
+          <td class="num" style="${saldoColor}">
+            <b>${saldoTxt}</b>
+            ${isLate ? `<span class="late-amount">⏰ ${fmt(r.overdue)} scaduto</span>` : ''}
+          </td>
+          <td>
+            <span class="badge ${r.status.key}">${r.status.label}</span>
+            ${isLate ? `<br><span class="badge late">⏰ In ritardo</span>` : ''}
+          </td>
+          <td class="hide-mobile">
+            <input type="text" class="note-input" value="${esc(r.note)}" placeholder="—" data-note="${esc(r.name)}">
+          </td>
+          <td style="text-align:center;">
+            <button class="row-btn" data-open="${esc(r.name)}">Apri</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+    updateBatchBar();
+    updateCheckAll();
+    renderFilterBanner();
+  }
+
+  function renderStats() {
+    let totDue=0, totPaid=0, paid=0, partial=0, unpaid=0, over=0, morosi=0, late=0, totOverdue=0;
+    state.names.forEach(n => {
+      const due = dovutoOf(n);
+      const pd = paidOf(n);
+      const od = overdueOf(n);
+      totDue += due; totPaid += pd; totOverdue += od;
+      const st = statusOf(n);
+      if (st.key === 'paid') paid++;
+      else if (st.key === 'partial') partial++;
+      else if (st.key === 'unpaid') unpaid++;
+      else if (st.key === 'over') over++;
+      if (due - pd > 0.001) morosi++;
+      if (od > 0.001) late++;
+    });
+    const missing = Math.max(0, totDue - totPaid);
+    const pct = totDue > 0 ? Math.min(100, totPaid/totDue*100) : 0;
+    $('stats').innerHTML = `
+      <div class="stat"><div class="label">Dovuto totale</div><div class="value">${fmt(totDue)}</div></div>
+      <div class="stat paid"><div class="label">Incassato</div><div class="value">${fmt(totPaid)}</div></div>
+      <div class="stat missing"><div class="label">Da incassare</div><div class="value">${fmt(missing)}</div></div>
+      ${late > 0 ? `<div class="stat missing"><div class="label">⏰ Scaduto</div><div class="value">${fmt(totOverdue)}</div></div>` : ''}
+      <div class="stat paid"><div class="label">✅ Pagati</div><div class="value">${paid} / ${state.names.length}</div></div>
+      <div class="stat"><div class="label">🟡 Parziali</div><div class="value">${partial}</div></div>
+      <div class="stat"><div class="label">❌ Non pagati</div><div class="value">${unpaid}</div></div>
+      <div class="stat"><div class="label">📋 Morosi</div><div class="value">${morosi}</div></div>
+      ${late > 0 ? `<div class="stat"><div class="label">⏰ In ritardo</div><div class="value" style="color:var(--danger);">${late}</div></div>` : ''}
+      ${over > 0 ? `<div class="stat"><div class="label">🔵 Eccedenze</div><div class="value" style="color:var(--info);">${over}</div></div>` : ''}
+    `;
+    $('progressBar').style.width = pct.toFixed(1) + '%';
+  }
+
+  function renderAll() {
+    renderVoci();
+    renderPagamenti();
+    renderStats();
+    renderChips();
+    renderTable();
+  }
+
+  function buildWhatsAppMessage(name) {
+    const fifo = fifoForPerson(name);
+    const units = unitaPagabiliOfPerson(name);
+    const mancanti = units.filter(u => {
+      const info = fifo[u.id];
+      return info && info.saldo > 0.001;
+    });
+    if (!mancanti.length) return null;
+
+    let txt = `Ciao ${name.split(' ')[0]},\n\n`;
+    txt += `ti ricordo che risultano ancora da versare:\n`;
+    let tot = 0;
+    mancanti.forEach(u => {
+      const info = fifo[u.id];
+      if (info.stato === 'partial') {
+        txt += `• ${u.desc}: ${fmt(info.saldo)} (su ${fmt(info.dovuto)}, già versati ${fmt(info.coperto)})\n`;
+      } else {
+        txt += `• ${u.desc}: ${fmt(info.dovuto)}\n`;
+      }
+      tot += info.saldo;
+    });
+    txt += `\nTotale da versare: ${fmt(tot)}\n\nGrazie!`;
+    return txt;
+  }
+
+  function openDetail(name) {
+    const due = dovutoOf(name);
+    const paid = paidOf(name);
+    const saldo = due - paid;
+    const overdue = overdueOf(name);
+
+    const units = unitaPagabiliOfPerson(name);
+    const pagPerson = state.pagamenti.filter(p => appliesToMe(p, name))
+      .sort((a,b) => (a.date||'').localeCompare(b.date||''));
+    const fifo = fifoForPerson(name);
+    const today = todayISO();
+
+    const perVoce = {};
+    units.forEach(u => {
+      const v = state.voci.find(x => x.id === u.voceId);
+      if (!perVoce[u.voceId]) perVoce[u.voceId] = { voce: v, units: [] };
+      perVoce[u.voceId].units.push(u);
+    });
+
+    const vociHtml = Object.values(perVoce).length === 0
+      ? `<div style="padding:10px;text-align:center;color:var(--muted);font-size:.85rem;">Nessuna voce assegnata</div>`
+      : Object.values(perVoce).map(({ voce: v, units: us }) => {
+        const catTag = v.categoria ? ` <span class="voce-cat-tag" style="font-size:.7rem;">${esc(v.categoria)}</span>` : '';
+        if (!v.isRate) {
+          const u = us[0];
+          const info = fifo[u.id] || { coperto: 0, saldo: u.amount, stato: 'unpaid' };
+          const icona = info.stato === 'paid' ? '✅' : info.stato === 'partial' ? '🟡' : '❌';
+          const isLate = u.scadenza && u.scadenza < today && info.saldo > 0.001;
+          const extraTxt = info.stato === 'partial'
+            ? ` <span style="color:var(--warning);font-size:.8rem;">(${fmt(info.coperto)} coperti)</span>` : '';
+          const lateTxt = isLate ? ` <span class="late-tag">⏰ scaduto il ${fmtDate(u.scadenza)}</span>` : '';
+          const nota = state.noteVP[vpKey(v.id, name)] || '';
+          const notaHtml = nota ? `<span class="nota-vp">📝 ${esc(nota)}</span>` : '';
+          return `
+            <div class="mini-item">
+              <span class="lbl">${icona} ${esc(v.desc)}${catTag}${v.appliesTo !== 'all' ? ' <span style="color:var(--primary);">(personale)</span>' : ''}${extraTxt}${lateTxt}${notaHtml}</span>
+              <span class="amt">${fmt(u.amount)}</span>
+            </div>
+          `;
+        }
+        const notaVP = state.noteVP[vpKey(v.id, name)] || '';
+        const notaHtml = notaVP ? `<span class="nota-vp">📝 ${esc(notaVP)}</span>` : '';
+        const subRows = us.map(u => {
+          const info = fifo[u.id] || { coperto: 0, saldo: u.amount, stato: 'unpaid' };
+          const icona = info.stato === 'paid' ? '✅' : info.stato === 'partial' ? '🟡' : '❌';
+          const isLate = u.scadenza && u.scadenza < today && info.saldo > 0.001;
+          const extraTxt = info.stato === 'partial'
+            ? ` <span style="color:var(--warning);font-size:.8rem;">(${fmt(info.coperto)} / ${fmt(u.amount)})</span>` : '';
+          const lateTxt = isLate ? ` <span class="late-tag">⏰ ${fmtDate(u.scadenza)}</span>` : (u.scadenza ? ` <span style="color:var(--muted);font-size:.78rem;">scad. ${fmtDate(u.scadenza)}</span>` : '');
+          return `
+            <div class="mini-item" style="padding-left:20px;">
+              <span class="lbl">${icona} <b>${esc(u.shortDesc)}</b>${extraTxt}${lateTxt}</span>
+              <span class="amt">${fmt(u.amount)}</span>
+            </div>
+          `;
+        }).join('');
+        return `
+          <div class="mini-item" style="border-bottom:1px solid rgba(124,58,237,.15);">
+            <span class="lbl"><b style="color:var(--rate);">💳 ${esc(v.desc)}</b>${catTag}${v.appliesTo !== 'all' ? ' <span style="color:var(--primary);">(personale)</span>' : ''}${notaHtml}</span>
+            <span class="amt" style="color:var(--rate);">${fmt(us.reduce((s,u)=>s+u.amount,0))}</span>
+          </div>
+          ${subRows}
+        `;
+      }).join('');
+
+    const pagHtml = pagPerson.length === 0
+      ? `<div style="padding:10px;text-align:center;color:var(--muted);font-size:.85rem;">Nessun pagamento</div>`
+      : pagPerson.map(p => {
+        let voceTag = '';
+        if (p.voceId) {
+          if (p.voceId.includes('::')) {
+            const [vId, rId] = p.voceId.split('::');
+            const v = state.voci.find(x => x.id === vId);
+            if (v) {
+              const r = (v.rate || []).find(x => x.id === rId);
+              voceTag = ` <span class="voce-tag" style="background:rgba(37,99,235,.12);color:var(--primary);padding:1px 7px;border-radius:999px;font-size:.72rem;font-weight:600;">↳ ${esc(v.desc)} · ${esc(r ? (r.desc || 'Rata ' + r.numero) : '?')}</span>`;
+            }
+          } else {
+            const v = state.voci.find(x => x.id === p.voceId);
+            if (v) voceTag = ` <span class="voce-tag" style="background:rgba(37,99,235,.12);color:var(--primary);padding:1px 7px;border-radius:999px;font-size:.72rem;font-weight:600;">↳ ${esc(v.desc)}</span>`;
+          }
+        }
+        return `
+        <div class="mini-item">
+          <span class="lbl">
+            ${p.date ? `<span class="date">${fmtDate(p.date)}</span>` : ''}
+            <b>${esc(p.desc)}</b>${voceTag}
+            ${p.appliesTo !== 'all' ? ' <span style="color:var(--primary);">(personale)</span>' : ''}
+          </span>
+          <span class="amt paid">+${fmt(p.amount)}</span>
+        </div>
+      `;
+      }).join('');
+
+    const saldoClass = saldo > 0.001 ? 'missing' : (saldo < -0.001 ? 'over' : 'paid');
+    const saldoTxt = Math.abs(saldo) < 0.001 ? '0,00 €' : (saldo > 0 ? fmt(saldo) : '+' + fmt(Math.abs(saldo)));
+    const hasMsg = saldo > 0.001;
+
+    $('modalContent').innerHTML = `
+      <h3>${esc(name)}</h3>
+
+      <div class="detail-head">
+        <div class="dbox"><div class="lbl">Dovuto</div><div class="val">${fmt(due)}</div></div>
+        <div class="dbox"><div class="lbl">Pagato</div><div class="val paid">${fmt(paid)}</div></div>
+        <div class="dbox"><div class="lbl">Saldo</div><div class="val ${saldoClass}">${saldoTxt}</div></div>
+      </div>
+
+      ${overdue > 0.001 ? `
+        <div style="background:rgba(220,38,38,.08);border-left:3px solid var(--danger);padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:.9rem;">
+          ⏰ <b>${fmt(overdue)}</b> scaduti su rate/voci con scadenza superata
+        </div>
+      ` : ''}
+
+      <div class="section-title">Voci che compongono il dovuto</div>
+      <div class="mini-list">${vociHtml}</div>
+
+      <div class="section-title">Pagamenti che lo riguardano (${pagPerson.length})</div>
+      <div class="mini-list">${pagHtml}</div>
+
+      ${saldo > 0.001 ? `
+        <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="success" data-settle="${esc(name)}" style="flex:1;min-width:180px;">
+            💶 Registra saldo di ${fmt(saldo)}
+          </button>
+          ${hasMsg ? `<button class="secondary" data-whatsapp="${esc(name)}" style="flex:1;min-width:180px;">
+            📱 Copia messaggio WhatsApp
+          </button>` : ''}
+        </div>
+      ` : ''}
+
+      <div class="section-title">Nota</div>
+      <input type="text" id="personNote" value="${esc(state.people[name].note || '')}" placeholder="Annotazioni..." style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;">
+
+      <div class="actions">
+        <button class="secondary" data-close-modal>Chiudi</button>
+      </div>
+    `;
+    $('modalBackdrop').classList.add('show');
+  }
+
+  function exportExcel() {
+    if (typeof XLSX === 'undefined') { toast('Libreria Excel non caricata', 3000, true); return; }
+    const wb = XLSX.utils.book_new();
+
+    const vociRows = [['Descrizione','Tipo','Categoria','Importo per persona','Applica a','Scadenza','N° persone','Incassato','Mancante']];
+    state.voci.forEach(v => {
+      const s = voceSummary(v.id);
+      const t = targetLabel(v);
+      if (v.isRate && Array.isArray(v.rate)) {
+        vociRows.push([v.desc, 'Piano rate', v.categoria||'', Number(v.amount)||0, t.label, '', s?s.nTot:0, s?Number(s.totCoperto.toFixed(2)):0, s?Number(s.totSaldo.toFixed(2)):0]);
+        v.rate.forEach(r => {
+          const rs = s && s.rateStats ? s.rateStats.find(x => x.unita.rateId === r.id) : null;
+          vociRows.push(['   ↳ ' + (r.desc || 'Rata ' + r.numero), 'Rata', '', Number(r.amount)||0, '', r.scadenza||'', rs?rs.nTot:0, rs?Number(rs.totCoperto.toFixed(2)):0, rs?Number(rs.totSaldo.toFixed(2)):0]);
+        });
+      } else {
+        vociRows.push([v.desc, 'Singolo', v.categoria||'', Number(v.amount)||0, t.label, v.scadenza||'', s?s.nTot:0, s?Number(s.totCoperto.toFixed(2)):0, s?Number(s.totSaldo.toFixed(2)):0]);
+      }
+    });
+    const wsVoci = XLSX.utils.aoa_to_sheet(vociRows);
+    wsVoci['!cols'] = [{wch:32},{wch:12},{wch:14},{wch:14},{wch:14},{wch:12},{wch:10},{wch:12},{wch:12}];
+    XLSX.utils.book_append_sheet(wb, wsVoci, 'Voci');
+
+    const pagRows = [['Descrizione','Voce/Rata collegata','Importo per persona','Data','Applica a','N° persone','Totale']];
+    state.pagamenti.forEach(p => {
+      const t = targetLabel(p);
+      let voceLabel = '—';
+      if (p.voceId) {
+        if (p.voceId.includes('::')) {
+          const [vId, rId] = p.voceId.split('::');
+          const v = state.voci.find(x => x.id === vId);
+          if (v) {
+            const r = (v.rate || []).find(x => x.id === rId);
+            voceLabel = v.desc + ' · ' + (r ? (r.desc || 'Rata ' + r.numero) : '?');
+          }
+        } else {
+          const v = state.voci.find(x => x.id === p.voceId);
+          if (v) voceLabel = v.desc;
+        }
+      }
+      const n = p.appliesTo === 'all' ? state.names.length : (Array.isArray(p.appliesTo) ? p.appliesTo.length : 0);
+      pagRows.push([p.desc, voceLabel, Number(p.amount)||0, p.date||'', t.label, n, Number((Number(p.amount) * n).toFixed(2))]);
+    });
+    const wsPag = XLSX.utils.aoa_to_sheet(pagRows);
+    wsPag['!cols'] = [{wch:30},{wch:28},{wch:14},{wch:12},{wch:14},{wch:10},{wch:12}];
+    XLSX.utils.book_append_sheet(wb, wsPag, 'Pagamenti');
+
+    const sitRows = [['Nome','Dovuto','Pagato','Saldo','Scaduto','Stato','N° pagamenti','Ultimo pagamento','Nota']];
+    const allRows = getRows().sort((a,b) => a.name.localeCompare(b.name));
+    allRows.forEach(r => {
+      sitRows.push([r.name, Number(r.due.toFixed(2)), Number(r.paid.toFixed(2)), Number(r.saldo.toFixed(2)), Number(r.overdue.toFixed(2)), r.status.label, r.nPay, r.lastPayDate||'', r.note||'']);
+    });
+    const wsSit = XLSX.utils.aoa_to_sheet(sitRows);
+    wsSit['!cols'] = [{wch:28},{wch:10},{wch:10},{wch:10},{wch:10},{wch:14},{wch:12},{wch:14},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, wsSit, 'Situazione');
+
+    const rateRows = [['Voce','Rata','Descrizione','Importo','Scadenza','N° persone','Incassato','Mancante']];
+    state.voci.forEach(v => {
+      if (v.isRate && Array.isArray(v.rate)) {
+        const s = voceSummary(v.id);
+        v.rate.forEach(r => {
+          const rs = s && s.rateStats ? s.rateStats.find(x => x.unita.rateId === r.id) : null;
+          rateRows.push([v.desc, 'Rata ' + r.numero, r.desc || '', Number(r.amount)||0, r.scadenza||'', rs?rs.nTot:0, rs?Number(rs.totCoperto.toFixed(2)):0, rs?Number(rs.totSaldo.toFixed(2)):0]);
+        });
+      }
+    });
+    if (rateRows.length > 1) {
+      const wsRate = XLSX.utils.aoa_to_sheet(rateRows);
+      wsRate['!cols'] = [{wch:24},{wch:10},{wch:24},{wch:12},{wch:12},{wch:10},{wch:12},{wch:12}];
+      XLSX.utils.book_append_sheet(wb, wsRate, 'Rate');
+    }
+
+    const noteVPKeys = Object.keys(state.noteVP).filter(k => state.noteVP[k] && state.noteVP[k].trim());
+    if (noteVPKeys.length) {
+      const noteRows = [['Voce','Nome','Nota']];
+      noteVPKeys.forEach(k => {
+        const [voceId, nome] = k.split('|');
+        const voce = state.voci.find(v => v.id === voceId);
+        if (!voce) return;
+        noteRows.push([voce.desc, nome, state.noteVP[k]]);
+      });
+      const wsNote = XLSX.utils.aoa_to_sheet(noteRows);
+      wsNote['!cols'] = [{wch:28},{wch:28},{wch:40}];
+      XLSX.utils.book_append_sheet(wb, wsNote, 'Note voci-persone');
+    }
+
+    XLSX.writeFile(wb, `pagamenti_${new Date().toISOString().slice(0,10)}.xlsx`);
+    toast('📊 Excel esportato');
+  }
+
+  function updateBatchBar() {
+    const bar = $('batchBar');
+    if (selected.size === 0) { bar.classList.remove('show'); return; }
+    bar.classList.add('show');
+    $('batchCount').textContent = selected.size;
+  }
+  function updateCheckAll() {
+    const rows = filteredSorted();
+    const chk = $('checkAll');
+    if (!chk) return;
+    const allSel = rows.length > 0 && rows.every(r => selected.has(r.name));
+    chk.checked = allSel;
+    chk.indeterminate = !allSel && rows.some(r => selected.has(r.name));
+  }
+
+  // ================================================================
+  // EVENTI
+  // ================================================================
+  $('addVoceBtn').addEventListener('click', () => openForm('voce', null));
+  $('addPayBtn').addEventListener('click', () => openForm('pagamento', null));
+  $('undoBtn').addEventListener('click', undo);
+
+  document.addEventListener('click', e => {
+    const editBtn = e.target.closest('[data-edit]');
+    const delBtn = e.target.closest('[data-del]');
+    const dupBtn = e.target.closest('[data-dup]');
+    if (editBtn) {
+      const kind = editBtn.dataset.kind;
+      const arr = kind === 'voce' ? state.voci : state.pagamenti;
+      const item = arr.find(x => x.id === editBtn.dataset.edit);
+      if (item) openForm(kind, item);
+      return;
+    }
+    if (delBtn) { deleteItem(delBtn.dataset.kind, delBtn.dataset.del); return; }
+    if (dupBtn) { duplicateItem(dupBtn.dataset.kind, dupBtn.dataset.dup); return; }
+
+    const voceRow = e.target.closest('[data-action="open-voce"]');
+    if (voceRow) { openVoceDetail(voceRow.dataset.id); return; }
+
+    const rowCheck = e.target.closest('.row-check');
+    if (rowCheck) {
+      const name = rowCheck.dataset.check;
+      if (rowCheck.checked) selected.add(name); else selected.delete(name);
+      const tr = rowCheck.closest('tr');
+      if (tr) tr.classList.toggle('selected', rowCheck.checked);
+      updateBatchBar(); updateCheckAll();
+      return;
+    }
+
+    const notaBtn = e.target.closest('[data-nota-vp]');
+    if (notaBtn) {
+      const nome = notaBtn.dataset.notaVp;
+      const voceId = currentVoceId;
+      const k = vpKey(voceId, nome);
+      const cur = state.noteVP[k] || '';
+      const nuovo = prompt(`Nota per ${nome} su questa voce:`, cur);
+      if (nuovo === null) return;
+      pushHistory('modifica nota voce-persona');
+      if (nuovo.trim()) state.noteVP[k] = nuovo.trim();
+      else delete state.noteVP[k];
+      const voceObj = state.voci.find(v => v.id === voceId);
+      logEvent('nota', `Nota su "${voceObj ? voceObj.desc : '?'}" per ${nome}`, nuovo.trim().slice(0,60));
+      save(); renderVoceDetail();
+      toast(nuovo.trim() ? '📝 Nota salvata' : '📝 Nota rimossa');
+      return;
+    }
+
+    const printBtn = e.target.closest('[data-print-voce]');
+    if (printBtn) { printVoce(currentVoceId); return; }
+
+    const filtraVoce = e.target.closest('[data-filtra-voce]');
+    if (filtraVoce) {
+      ui.voceFilterId = currentVoceId;
+      ui.voceFilterMode = filtraVoce.dataset.filtraVoce;
+      ui.voceFilterRateId = null;
+      $('modalBackdrop').classList.remove('show');
+      renderTable();
+      const v = state.voci.find(x => x.id === currentVoceId);
+      const modeLabel = ui.voceFilterMode === 'paid' ? 'chi ha pagato' :
+                        ui.voceFilterMode === 'unpaid' ? 'chi NON ha pagato' : 'chi ha pagato parzialmente';
+      toast(`🔎 Filtro attivo: ${modeLabel} "${v.desc}"`, 3000);
+      return;
+    }
+
+    const filtraRata = e.target.closest('[data-filtra-rata]');
+    if (filtraRata) {
+      const rateId = filtraRata.dataset.filtraRata;
+      ui.voceFilterId = currentVoceId;
+      ui.voceFilterMode = 'unpaid';
+      ui.voceFilterRateId = rateId;
+      $('modalBackdrop').classList.remove('show');
+      renderTable();
+      const v = state.voci.find(x => x.id === currentVoceId);
+      const r = (v.rate || []).find(x => x.id === rateId);
+      toast(`🔎 Filtro: chi NON ha pagato ${r ? (r.desc || 'Rata ' + r.numero) : 'rata'} di "${v.desc}"`, 3500);
+      return;
+    }
+  });
+
+  $('filterBannerClear').addEventListener('click', () => {
+    ui.voceFilterId = null;
+    ui.voceFilterMode = null;
+    ui.voceFilterRateId = null;
+    renderTable();
+    toast('Filtro rimosso');
+  });
+
+  // ================================================================
+  // GRAFICO
+  // ================================================================
+  $('graficoBtn').addEventListener('click', () => {
+    const byMonth = {};
+    state.pagamenti.forEach(p => {
+      if (!p.date) return;
+      const ym = p.date.slice(0, 7);
+      const n = p.appliesTo === 'all' ? state.names.length : (Array.isArray(p.appliesTo) ? p.appliesTo.length : 0);
+      const tot = (Number(p.amount) || 0) * n;
+      byMonth[ym] = (byMonth[ym] || 0) + tot;
+    });
+
+    const mesi = [];
+    const today = new Date();
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const label = d.toLocaleDateString('it-IT', { month: 'short' }).replace('.','');
+      const anno = String(d.getFullYear()).slice(2);
+      mesi.push({ ym, label: label + ' ' + anno, valore: byMonth[ym] || 0 });
+    }
+    const maxVal = Math.max(...mesi.map(m => m.valore), 1);
+    const totPeriodo = mesi.reduce((s, m) => s + m.valore, 0);
+    const mesiConIncasso = mesi.filter(m => m.valore > 0).length;
+    const media = mesiConIncasso > 0 ? totPeriodo / mesiConIncasso : 0;
+
+    const barsHtml = mesi.map(m => {
+      const h = maxVal > 0 ? Math.max(2, Math.round(m.valore / maxVal * 160)) : 2;
+      const colore = m.valore > 0
+        ? 'linear-gradient(180deg, var(--primary), var(--rate))'
+        : 'rgba(127,127,127,.2)';
+      const valTxt = m.valore > 0 ? fmt(m.valore) : '';
+      return `
+        <div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;">
+          <div style="font-size:.7rem;font-weight:700;color:var(--primary);min-height:18px;white-space:nowrap;text-align:center;">${valTxt}</div>
+          <div style="width:100%;height:160px;display:flex;align-items:flex-end;">
+            <div style="width:100%;height:${h}px;background:${colore};border-radius:6px 6px 0 0;transition:all .3s;" title="${m.label}: ${m.valore > 0 ? fmt(m.valore) : 'nessun incasso'}"></div>
+          </div>
+          <div style="font-size:.72rem;color:var(--muted);margin-top:6px;text-align:center;white-space:nowrap;">${m.label}</div>
+        </div>
+      `;
+    }).join('');
+
+    $('modalContent').innerHTML = `
+      <h3>📈 Grafico incassato per mese</h3>
+      <div style="font-size:.85rem;color:var(--muted);margin-bottom:14px;">Ultimi 12 mesi · totale pagamenti ricevuti</div>
+
+      <div class="stats" style="margin-bottom:16px;">
+        <div class="stat paid"><div class="label">Totale periodo</div><div class="value">${fmt(totPeriodo)}</div></div>
+        <div class="stat"><div class="label">Media mensile</div><div class="value">${fmt(media)}</div></div>
+        <div class="stat"><div class="label">Mesi con incasso</div><div class="value">${mesiConIncasso} / 12</div></div>
+      </div>
+
+      <div class="grafico-bars">${barsHtml}</div>
+
+      <div class="actions">
+        <button class="secondary" data-close-modal>Chiudi</button>
+      </div>
+    `;
+    $('modalBackdrop').classList.add('show');
+  });
+
+  // Storico
+  $('storicoBtn').addEventListener('click', () => {
+    const items = state.storico.slice(0, 100);
+    if (!items.length) {
+      $('modalContent').innerHTML = `
+        <h3>📜 Storico attività</h3>
+        <div style="padding:30px;text-align:center;color:var(--muted);">Nessuna attività registrata</div>
+        <div class="actions"><button class="secondary" data-close-modal>Chiudi</button></div>
+      `;
+      $('modalBackdrop').classList.add('show');
+      return;
+    }
+    const rows = items.map(it => {
+      const d = it.ts ? new Date(it.ts) : null;
+      const when = d ? `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : '';
+      const icona = it.tipo === 'voce' ? '📋' :
+                    it.tipo === 'pagamento' ? '💵' :
+                    it.tipo === 'nota' ? '📝' : '⚙️';
+      return `<div class="mini-item" style="padding:8px 0;">
+        <span class="lbl"><b>${icona} ${esc(it.label)}</b>${it.dettagli ? `<span class="date" style="margin-left:8px;">${esc(it.dettagli)}</span>` : ''}</span>
+        <span class="date">${when}</span>
+      </div>`;
+    }).join('');
+    $('modalContent').innerHTML = `
+      <h3>📜 Storico attività (ultime ${items.length})</h3>
+      <div class="mini-list" style="max-height:500px;overflow-y:auto;">${rows}</div>
+      <div class="actions">
+        <button class="secondary" data-close-modal>Chiudi</button>
+        <button class="ghost" id="clearStorico">🗑️ Pulisci storico</button>
+      </div>
+    `;
+    $('modalBackdrop').classList.add('show');
+  });
+
+  $('checkAll').addEventListener('change', e => {
+    const rows = filteredSorted();
+    if (e.target.checked) rows.forEach(r => selected.add(r.name));
+    else rows.forEach(r => selected.delete(r.name));
+    renderTable();
+  });
+
+  $('batchClear').addEventListener('click', () => { selected.clear(); renderTable(); });
+
+  $('batchPay').addEventListener('click', () => {
+    if (!selected.size) return;
+    openForm('pagamento', null, [...selected]);
+  });
+
+  $('batchNote').addEventListener('click', () => {
+    if (!selected.size) return;
+    const nota = prompt(`Nota da aggiungere a ${selected.size} persone:`);
+    if (nota === null || !nota.trim()) return;
+    pushHistory('nota di gruppo');
+    const names = [...selected];
+    names.forEach(n => {
+      const cur = state.people[n].note || '';
+      state.people[n].note = cur ? cur + ' · ' + nota.trim() : nota.trim();
+    });
+    logEvent('nota', `Nota a ${names.length} persone`, nota.trim().slice(0, 60));
+    save(); renderAll();
+    toast(`📝 Nota aggiunta a ${names.length} persone`);
+  });
+
+  $('batchCopyNames').addEventListener('click', () => {
+    if (!selected.size) return;
+    const text = [...selected].sort().join('\n');
+    navigator.clipboard.writeText(text).then(() => toast('📋 Nomi copiati')).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      toast('📋 Nomi copiati');
+    });
+  });
+
+  $('modalContent').addEventListener('change', e => {
+    if (e.target.name === 'fTarget') {
+      formTarget = e.target.value;
+      $('fSelection').style.display = formTarget === 'some' ? 'block' : 'none';
+    }
+    if (e.target.name === 'fRateMode') {
+      formIsRate = e.target.value === 'rate';
+      $('fSingleWrap').style.display = formIsRate ? 'none' : 'block';
+      $('fRateWrap').style.display = formIsRate ? 'block' : 'none';
+      if (formIsRate && formRateList.length === 0) {
+        formRateList = [makeEmptyRate(1), makeEmptyRate(2), makeEmptyRate(3)];
+        renderRateEditor();
+      }
+    }
+    if (e.target.matches('#fNamesList input[type=checkbox]')) {
+      const name = e.target.dataset.name;
+      if (e.target.checked) formSelected.add(name);
+      else formSelected.delete(name);
+      $('fSelCount').textContent = formSelected.size;
+    }
+    if (e.target.classList.contains('rate-amount')) {
+      const id = e.target.dataset.rateId;
+      const r = formRateList.find(x => x.id === id);
+      if (r) { r.amount = parseFloat(e.target.value) || 0; renderRateEditor(); }
+    } else if (e.target.classList.contains('rate-scad')) {
+      const id = e.target.dataset.rateId;
+      const r = formRateList.find(x => x.id === id);
+      if (r) { r.scadenza = e.target.value || ''; }
+    } else if (e.target.classList.contains('rate-desc')) {
+      const id = e.target.dataset.rateId;
+      const r = formRateList.find(x => x.id === id);
+      if (r) { r.desc = e.target.value; }
+    }
+  });
+
+  $('modalContent').addEventListener('input', e => {
+    if (e.target.id === 'fSearch') { formSearch = e.target.value; renderNamesList(); }
+    if (e.target.id === 'personNote') {
+      const name = $('modalContent').querySelector('h3').textContent;
+      state.people[name].note = e.target.value;
+      save();
+    }
+    if (e.target.classList.contains('rate-desc')) {
+      const id = e.target.dataset.rateId;
+      const r = formRateList.find(x => x.id === id);
+      if (r) r.desc = e.target.value;
+    }
+  });
+
+  $('modalContent').addEventListener('click', e => {
+    if (e.target.closest('[data-select-all]')) { state.names.forEach(n => formSelected.add(n)); renderNamesList(); }
+    else if (e.target.closest('[data-select-none]')) { formSelected.clear(); renderNamesList(); }
+    else if (e.target.id === 'fSaveBtn') { saveForm(); }
+    else if (e.target.id === 'addRateBtn') {
+      const nextNum = formRateList.length + 1;
+      formRateList.push(makeEmptyRate(nextNum));
+      renderRateEditor();
+    }
+    else if (e.target.id === 'splitRateBtn') {
+      const totStr = prompt('Dividi una cifra totale in ' + formRateList.length + ' rate uguali.\nInserisci il totale (€):', '');
+      if (totStr === null) return;
+      const tot = parseFloat(totStr.replace(',', '.'));
+      if (isNaN(tot) || tot <= 0) { toast('Cifra non valida'); return; }
+      const n = formRateList.length;
+      const quotaBase = Math.floor((tot / n) * 100) / 100;
+      const resto = Math.round((tot - quotaBase * n) * 100) / 100;
+      formRateList.forEach((r, i) => {
+        r.amount = i === n - 1 ? Math.round((quotaBase + resto) * 100) / 100 : quotaBase;
+      });
+      renderRateEditor();
+      toast(`Diviso in ${n} rate da ${fmt(quotaBase)} ciascuna (l'ultima da ${fmt(formRateList[n-1].amount)})`, 3000);
+    }
+    else if (e.target.closest('[data-rm-rate]')) {
+      const id = e.target.closest('[data-rm-rate]').dataset.rmRate;
+      if (formRateList.length <= 1) { toast('Serve almeno una rata'); return; }
+      formRateList = formRateList.filter(r => r.id !== id);
+      formRateList.forEach((r, i) => { r.numero = i + 1; });
+      renderRateEditor();
+    }
+    else if (e.target.id === 'clearStorico') {
+      if (!confirm('Cancellare tutto lo storico?')) return;
+      supabase.from('storico').delete().neq('id', 0).then(() => {
+        state.storico = [];
+        $('modalBackdrop').classList.remove('show');
+        toast('🗑️ Storico cancellato');
+      });
+    }
+    else if (e.target.closest('[data-close-modal]')) { $('modalBackdrop').classList.remove('show'); }
+    else if (e.target.closest('[data-settle]')) {
+      const name = e.target.closest('[data-settle]').dataset.settle;
+      const saldo = saldoOf(name);
+      if (saldo <= 0) { toast('Nessun residuo'); return; }
+      pushHistory('registrazione saldo');
+      state.pagamenti.push({ id: uid(), desc: 'Saldo', amount: saldo, date: todayISO(), appliesTo: [name], voceId: '' });
+      logEvent('pagamento', `Saldo registrato per ${name}`, fmt(saldo));
+      save(); renderAll(); openDetail(name);
+      toast('Saldo registrato');
+    }
+    else if (e.target.closest('[data-whatsapp]')) {
+      const name = e.target.closest('[data-whatsapp]').dataset.whatsapp;
+      const msg = buildWhatsAppMessage(name);
+      if (!msg) { toast('Nessun importo da sollecitare'); return; }
+      navigator.clipboard.writeText(msg).then(() => toast('📱 Messaggio copiato', 2800)).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = msg; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+        toast('📱 Messaggio copiato', 2800);
+      });
+    }
+    else if (e.target.closest('[data-goto-person]')) {
+      const name = e.target.closest('[data-goto-person]').dataset.gotoPerson;
+      openDetail(name);
+    }
+    else if (e.target.closest('[data-vf]')) {
+      voceFilter = e.target.closest('[data-vf]').dataset.vf;
+      renderVoceDetail();
+    }
+    else if (e.target.closest('[data-copy-voce-morosi]')) {
+      const s = voceSummary(currentVoceId);
+      if (!s) return;
+      const mancanti = s.people.filter(p => p.stato !== 'paid').sort((a,b) => b.saldo - a.saldo);
+      if (!mancanti.length) { toast('Tutti hanno pagato 🎉'); return; }
+      let text = `📋 ${s.voce.desc} — chi deve ancora pagare\n\n`;
+      mancanti.forEach(p => {
+        const late = p.isLate ? ' ⏰' : '';
+        if (p.stato === 'partial') text += `• ${p.name}${late}: ${fmt(p.saldo)} (ha pagato ${fmt(p.coperto)} di ${fmt(p.dovuto)})\n`;
+        else text += `• ${p.name}${late}: ${fmt(p.dovuto)}\n`;
+      });
+      const tot = mancanti.reduce((sum,p) => sum + p.saldo, 0);
+      text += `\nTotale mancante: ${fmt(tot)}\nPersone: ${mancanti.length}`;
+      if (s.isOverdue) {
+        const lateCount = mancanti.filter(p => p.isLate).length;
+        if (lateCount) text += `\n⏰ In ritardo: ${lateCount}`;
+      }
+      navigator.clipboard.writeText(text).then(() => toast('Lista copiata')).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+        toast('Lista copiata');
+      });
+    }
+  });
+
+  $('tbody').addEventListener('click', e => {
+    if (e.target.classList.contains('note-input')) return;
+    if (e.target.closest('.check-cell')) return;
+    if (e.target.classList.contains('row-check')) return;
+    const tr = e.target.closest('tr[data-name]');
+    if (!tr) return;
+    openDetail(tr.dataset.name);
+  });
+
+  $('tbody').addEventListener('input', e => {
+    if (e.target.classList.contains('note-input')) {
+      const name = e.target.dataset.note;
+      state.people[name].note = e.target.value;
+      save();
+    }
+  });
+
+  $('search').addEventListener('input', e => { ui.search = e.target.value; renderTable(); });
+  $('sortSelect').addEventListener('change', e => { ui.sort = e.target.value; renderTable(); });
+  document.querySelectorAll('#chips .chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#chips .chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      ui.filter = chip.dataset.filter;
+      renderTable();
+    });
+  });
+
+  document.querySelectorAll('th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      if (th.dataset.sort !== 'name') return;
+      ui.sort = ui.sort === 'name-asc' ? 'name-desc' : 'name-asc';
+      $('sortSelect').value = ui.sort;
+      document.querySelectorAll('th[data-sort]').forEach(t => t.classList.remove('active'));
+      th.classList.add('active');
+      th.querySelector('.arrow').textContent = ui.sort === 'name-asc' ? '▲' : '▼';
+      renderTable();
+    });
+  });
+
+  $('morosiBtn').addEventListener('click', () => {
+    const rows = getRows().filter(r => r.saldo > 0.001).sort((a,b) => {
+      if (a.overdue !== b.overdue) return b.overdue - a.overdue;
+      return b.saldo - a.saldo;
+    });
+    if (!rows.length) { toast('Nessun moroso 🎉'); return; }
+    let text = `📋 Lista pagamenti da ricevere\n\n`;
+    rows.forEach(r => {
+      const late = r.overdue > 0.001 ? ' ⏰' : '';
+      text += `• ${r.name}${late}: ${fmt(r.saldo)}`;
+      if (r.paid > 0) text += ` (pagato ${fmt(r.paid)} su ${fmt(r.due)})`;
+      if (r.overdue > 0.001) text += ` — di cui ${fmt(r.overdue)} scaduti`;
+      text += '\n';
+    });
+    const tot = rows.reduce((s,r) => s + r.saldo, 0);
+    const totLate = rows.reduce((s,r) => s + r.overdue, 0);
+    text += `\nTotale da incassare: ${fmt(tot)}`;
+    if (totLate > 0.001) text += `\nDi cui scaduto: ${fmt(totLate)}`;
+    text += `\nPersone: ${rows.length}`;
+
+    $('modalContent').innerHTML = `
+      <h3>Lista morosi (${rows.length})</h3>
+      <textarea id="morosiText">${esc(text)}</textarea>
+      <div class="actions">
+        <button class="secondary" data-close-modal>Chiudi</button>
+        <button data-copy-morosi>Copia negli appunti</button>
+      </div>
+    `;
+    $('modalBackdrop').classList.add('show');
+  });
+
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-copy-morosi]')) {
+      const txt = $('morosiText');
+      if (!txt) return;
+      txt.select();
+      navigator.clipboard.writeText(txt.value).then(() => {
+        toast('Lista copiata');
+        $('modalBackdrop').classList.remove('show');
+      }).catch(() => {
+        document.execCommand('copy');
+        toast('Lista copiata');
+        $('modalBackdrop').classList.remove('show');
+      });
+    }
+  });
+
+  $('exportCsvBtn').addEventListener('click', () => {
+    const rows = filteredSorted();
+    const header = ['Nome','Dovuto','Pagato','Saldo','Scaduto','Stato','N° pagamenti','Ultimo pagamento','Nota'];
+    const lines = [header.join(';')];
+    rows.forEach(r => {
+      const p = state.people[r.name];
+      lines.push([
+        r.name,
+        r.due.toFixed(2).replace('.',','),
+        r.paid.toFixed(2).replace('.',','),
+        r.saldo.toFixed(2).replace('.',','),
+        r.overdue.toFixed(2).replace('.',','),
+        r.status.label,
+        r.nPay,
+        r.lastPayDate || '',
+        '"' + (p.note || '').replace(/"/g,'""') + '"'
+      ].join(';'));
+    });
+    const csv = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pagamenti_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('CSV esportato');
+  });
+
+  $('exportExcelBtn').addEventListener('click', exportExcel);
+
+  $('modalBackdrop').addEventListener('click', e => {
+    if (e.target === $('modalBackdrop')) $('modalBackdrop').classList.remove('show');
+  });
+
+  // ================================================================
+  // CARD COLLASSABILI
+  // ================================================================
+  const CARDS_KEY = 'pagineCollassate_v1';
+  function loadCollapsed() {
+    try { return JSON.parse(localStorage.getItem(CARDS_KEY) || '{}'); } catch(e) { return {}; }
+  }
+  function saveCollapsed(map) {
+    try { localStorage.setItem(CARDS_KEY, JSON.stringify(map)); } catch(e) {}
+  }
+  function applyCollapsed() {
+    const map = loadCollapsed();
+    document.querySelectorAll('[data-card-id]').forEach(card => {
+      const id = card.dataset.cardId;
+      if (map[id]) card.classList.add('collapsed');
+      else card.classList.remove('collapsed');
+    });
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-toggle-card]');
+    if (!t) return;
+    if (e.target.closest('button')) return;
+    const id = t.dataset.toggleCard;
+    const card = document.querySelector(`[data-card-id="${id}"]`);
+    if (!card) return;
+    card.classList.toggle('collapsed');
+    const map = loadCollapsed();
+    if (card.classList.contains('collapsed')) map[id] = true;
+    else delete map[id];
+    saveCollapsed(map);
+  });
+  applyCollapsed();
+
+  // ================================================================
+  // AVVIO
+  // ================================================================
+  let puoModificare = false;
+
+  async function aggiornaAccesso() {
+    const { data } = await supabase.auth.getSession();
+    const utente = data && data.session ? data.session.user : null;
+    puoModificare = false;
+    if (utente) {
+      const { data: ok, error } = await supabase.rpc('puo_modificare');
+      puoModificare = !error && ok === true;
+    }
+    document.body.classList.toggle('readonly', !puoModificare);
+    const btn = $('authBtn');
+    if (utente) {
+      btn.textContent = 'Esci';
+      btn.title = utente.email + (puoModificare ? ' (comitato)' : ' (senza permesso di modifica)');
+    } else {
+      btn.textContent = 'Accedi';
+      btn.title = 'Accesso comitato';
+    }
+    if (utente && !puoModificare) toast('Questo account non può modificare i dati.', 4000, true);
+  }
+
+  function apriAccesso() {
+    $('authErr').textContent = '';
+    $('authBackdrop').classList.add('show');
+    setTimeout(() => $('authEmail').focus(), 50);
+  }
+  function chiudiAccesso() { $('authBackdrop').classList.remove('show'); }
+
+  $('authBtn').addEventListener('click', async () => {
+    const { data } = await supabase.auth.getSession();
+    if (data && data.session) {
+      await supabase.auth.signOut();
+      await aggiornaAccesso();
+      toast('Sei uscito: ora la pagina è in sola lettura.');
+    } else apriAccesso();
+  });
+  $('authCancel').addEventListener('click', chiudiAccesso);
+  $('authBackdrop').addEventListener('click', e => { if (e.target.id === 'authBackdrop') chiudiAccesso(); });
+  $('authForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('authErr').textContent = '';
+    $('authSubmit').disabled = true;
+    const { error } = await supabase.auth.signInWithPassword({
+      email: $('authEmail').value.trim(), password: $('authPassword').value });
+    $('authSubmit').disabled = false;
+    if (error) {
+      const m = (error.message || '').toLowerCase();
+      $('authErr').textContent = m.includes('invalid login') ? 'Email o password non corrette.' : ('Accesso non riuscito: ' + error.message);
+      return;
+    }
+    $('authPassword').value = '';
+    chiudiAccesso();
+    await aggiornaAccesso();
+    await load();
+    renderAll();
+    if (puoModificare) toast('Accesso effettuato: puoi modificare i dati.');
+  });
+
+  // Senza accesso, i pulsanti di modifica non fanno nulla
+  const SELETTORI_MODIFICA = '#addVoceBtn,#addPayBtn,#undoBtn,#batchPay,#batchNote,#clearStorico,[data-edit],[data-dup],[data-del],[data-settle],[data-rm-rate],[data-nota-vp]';
+  document.addEventListener('click', e => {
+    if (puoModificare) return;
+    if (e.target.closest(SELETTORI_MODIFICA)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      toast('Solo il comitato può modificare: accedi in alto a destra.', 3000, true);
+    }
+  }, true);
+
+  (async () => {
+    document.body.classList.add('readonly');
+    try { await aggiornaAccesso(); } catch (e) { console.warn('accesso', e); }
+    await load();
+    historyStack = [];
+    updateUndoBtn();
+    renderAll();
+  })();
+})();
+</script>
+</body>
+</html>
