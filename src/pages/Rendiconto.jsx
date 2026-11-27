@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { euro, dataIt } from '../lib/formato'
 import { SPONSOR_CONTEGGIATI, STATO_FIDO, riepilogoSponsor, incassatoDa, daIncassareDa, pagato } from '../lib/sponsor'
 import CONFIG from '../data/rendiconto.json'
+import { leggiQuoteApp, URL_APP_PAGAMENTI } from '../lib/pagamentiApp'
 
 // Paganti e quota per allievo: tabella impostazioni_rendiconto su Supabase.
 // Il comitato li cambia dalla pagina (riquadro Quote allievi, "Modifica quota e paganti").
@@ -378,7 +379,31 @@ function SezioneCard({ sezione, aperta, onToggle, modifica, onSposta, salvando }
 }
 
 function calcola(dati) {
-  const { movimenti, acquisti, sponsor, pagamenti } = dati
+  const { acquisti, sponsor, pagamenti } = dati
+  const quoteApp = dati.quoteApp || null
+
+  // Quote allievi: se l'app pagamenti risponde, le quote arrivano da lì
+  // (un movimento per ogni pagamento registrato nell'app) e le entrate "quote"
+  // scritte a mano nel sito non vengono contate, per non contarle due volte.
+  let movimenti = dati.movimenti
+  let quoteManualiEscluse = 0
+  if (quoteApp) {
+    const daApp = (quoteApp.pagamenti || []).map((p, i) => ({
+      id: `app-${i}`,
+      data: p.data,
+      tipo: 'Entrata',
+      importo: p.importo,
+      categoria: 'Quote allievi',
+      descrizione: `App pagamenti: ${p.descrizione}`,
+      origine: 'app',
+    }))
+    const altri = dati.movimenti.filter(m => {
+      const quota = m.tipo === 'Entrata' && tipoEntrata(m) === 'quote'
+      if (quota) quoteManualiEscluse += num(m.importo)
+      return !quota
+    })
+    movimenti = [...altri, ...daApp].sort((a, b) => String(a.data).localeCompare(String(b.data)))
+  }
 
   // --- Cassa ---
   let entrate = 0
@@ -501,8 +526,12 @@ function calcola(dati) {
   // --- Quote allievi ---
   const impostazioni = dati.impostazioni || PREDEFINITI
   const paganti = num(impostazioni.paganti)
-  const quota = num(impostazioni.quota_per_allievo)
-  const quotePreviste = paganti * quota
+  // Con l'app pagamenti: quota a testa = somma delle voci quota (es. 50 + 150),
+  // quote previste = quelle calcolate dall'app sulle persone che pagano.
+  const quota = quoteApp
+    ? (quoteApp.voci || []).reduce((s, v) => s + num(v.quota), 0)
+    : num(impostazioni.quota_per_allievo)
+  const quotePreviste = quoteApp ? num(quoteApp.previste) : paganti * quota
   const quoteIncassate = entratePer.quote
   const quoteAttese = Math.max(quotePreviste, quoteIncassate)
 
@@ -540,6 +569,7 @@ function calcola(dati) {
     sponsorPromessi, sponsorTrattativa, nProspect, nSponsor: totaliSponsor.nConteggiati,
     sponsorFido: totaliSponsor.fido, nSponsorFido: totaliSponsor.nFido,
     paganti, quota, quotePreviste, quoteIncassate, quoteAttese,
+    quoteDaApp: !!quoteApp, quoteVociApp: quoteApp ? (quoteApp.voci || []) : [], quoteManualiEscluse,
     impostazioniMancanti: !dati.impostazioni,
     entratePreviste, risultato, quotaPareggio,
     registro,
@@ -561,13 +591,14 @@ export default function Rendiconto() {
 
   async function carica() {
     setErrore(null)
-    const [mov, acq, sp, pag, imp] = await Promise.all([
+    const [mov, acq, sp, pag, imp, quoteApp] = await Promise.all([
       supabase.from('movimenti').select('*')
         .order('data', { ascending: true }).order('id', { ascending: true }),
       supabase.from('acquisti').select('*'),
       supabase.from('sponsor').select('*'),
       supabase.from('pagamenti_acquisti').select('*').order('data', { ascending: true }),
       supabase.from('impostazioni_rendiconto').select('*').eq('id', 1).maybeSingle(),
+      leggiQuoteApp().catch(() => null),
     ])
     const err = mov.error || acq.error || sp.error || pag.error
     if (err) { setErrore(err.message); return }
@@ -578,6 +609,8 @@ export default function Rendiconto() {
       pagamenti: pag.data || [],
       // Se le impostazioni non si leggono, il calcolo usa i valori di riserva e lo segnala
       impostazioni: imp.error ? null : (imp.data || null),
+      // Quote lette dall'app pagamenti; null se non risponde (si usano le entrate del sito)
+      quoteApp,
     })
     setAggiornato(new Date())
   }
@@ -751,8 +784,12 @@ export default function Rendiconto() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <FonteCard titolo="Quote allievi" colore="bg-sky-300"
                      incassato={c.quoteIncassate} previsto={c.quotePreviste}
-                     nota={`${c.paganti} paganti × ${euro(c.quota)}`}
-                     azione={puoModificare
+                     nota={c.quoteDaApp
+                       ? <>Dall'<a href={URL_APP_PAGAMENTI} target="_blank" rel="noopener noreferrer"
+                                   className="underline hover:text-sky-800">app pagamenti</a>: {c.quoteVociApp
+                           .map(v => `${v.descrizione} ${euro(v.quota)} × ${v.persone}`).join(' · ')}</>
+                       : `${c.paganti} paganti × ${euro(c.quota)}`}
+                     azione={puoModificare && !c.quoteDaApp
                        ? <ModificaQuota paganti={c.paganti} quota={c.quota} onSalva={salvaQuota} />
                        : null} />
           <FonteCard titolo="Sponsor" colore="bg-sky-600"
@@ -993,6 +1030,18 @@ export default function Rendiconto() {
           <p className="text-amber-700">
             <strong>Controllo</strong>: le uscite di cassa ({euro(c.uscite)}) non coincidono con le spese
             pagate ({euro(c.spesePagate)}). Differenza: {euro(c.differenzaCassa)}.
+          </p>
+        )}
+        {c.quoteDaApp ? (
+          <p>
+            <strong>Quote allievi</strong>: lette in automatico dall'app pagamenti, una riga per ogni
+            pagamento registrato lì. Le entrate "quote" scritte a mano nel sito
+            {c.quoteManualiEscluse > 0 ? ` (${euro(c.quoteManualiEscluse)})` : ''} non vengono contate,
+            per non contarle due volte.
+          </p>
+        ) : (
+          <p className="text-amber-700">
+            <strong>Attenzione</strong>: l'app pagamenti non risponde, le quote sono quelle scritte a mano nel sito.
           </p>
         )}
         {c.impostazioniMancanti && (

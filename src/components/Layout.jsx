@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { URL_APP_PAGAMENTI } from '../lib/pagamentiApp'
 import { useAuth } from '../lib/auth'
 
 function linkClass({ isActive }) {
@@ -31,6 +32,11 @@ export default function Layout() {
           <div className="flex gap-1 flex-wrap items-center">
             <NavLink to="/" end className={linkClass}>Rendiconto</NavLink>
             <NavLink to="/sponsor" className={linkClass}>Sponsor</NavLink>
+            <a href={URL_APP_PAGAMENTI} target="_blank" rel="noopener noreferrer"
+               className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100 transition"
+               title="App pagamenti del corso (si apre in una nuova scheda)">
+              Pagamenti ↗
+            </a>
             {puoModificare && (
               <>
                 <NavLink to="/inserisci" className={linkClass}>Inserisci</NavLink>
