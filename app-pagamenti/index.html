@@ -2250,7 +2250,6 @@
       <div class="mini-list" style="max-height:500px;overflow-y:auto;">${rows}</div>
       <div class="actions">
         <button class="secondary" data-close-modal>Chiudi</button>
-        <button class="ghost" id="clearStorico">🗑️ Pulisci storico</button>
       </div>
     `;
     $('modalBackdrop').classList.add('show');
@@ -2374,14 +2373,6 @@
       formRateList = formRateList.filter(r => r.id !== id);
       formRateList.forEach((r, i) => { r.numero = i + 1; });
       renderRateEditor();
-    }
-    else if (e.target.id === 'clearStorico') {
-      if (!confirm('Cancellare tutto lo storico?')) return;
-      supabase.from('storico').delete().neq('id', 0).then(() => {
-        state.storico = [];
-        $('modalBackdrop').classList.remove('show');
-        toast('🗑️ Storico cancellato');
-      });
     }
     else if (e.target.closest('[data-close-modal]')) { $('modalBackdrop').classList.remove('show'); }
     else if (e.target.closest('[data-settle]')) {
